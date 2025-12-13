@@ -40,6 +40,15 @@ struct ModbusResponse {
     std::string error_message;
 };
 
+struct Block {
+    uint16_t start_address;
+    uint16_t count;
+    uint32_t update_interval_ms;
+    uint32_t last_update_ms = 0;
+    std::vector<uint16_t> cache;
+    bool cache_valid = false;
+};
+
 class ModbusTCPManager : public Component {
 public:
     ModbusTCPManager(const std::string &host, uint16_t port, uint8_t unit_id) 
@@ -70,6 +79,11 @@ public:
     void add_safe_mode_register(uint16_t reg, int16_t value) {
         safe_mode_registers_.push_back({reg, value});
         ESP_LOGD(TAG, "Added safe mode: register %d = %d", reg, value);
+    }
+
+    void add_block(uint16_t start_address, uint16_t count, uint32_t update_interval_ms) {
+        blocks_.push_back({start_address, count, update_interval_ms});
+        ESP_LOGD(TAG, "Added block: start %d, count %d, interval %d ms", start_address, count, update_interval_ms);
     }
 
     void loop() override {
@@ -274,6 +288,9 @@ private:
         int16_t value;
     };
     std::vector<SafeModeRegister> safe_mode_registers_;
+
+    // Block configuration for batched reads
+    std::vector<Block> blocks_;
 
     // Start non-blocking connection check
     void start_connection_check() {

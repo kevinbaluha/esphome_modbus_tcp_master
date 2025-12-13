@@ -363,6 +363,119 @@ button:
 - Configurable register values for safe operation
 - Manual recovery when connection restored
 
+## Midnite Solar Classic 150 Integration
+
+This component provides complete monitoring and control of the Midnite Solar Classic 150 MPPT Charge Controller via Modbus TCP. The Classic 150 exposes over 400 registers with comprehensive solar charging data, battery management, and grid-tie functionality.
+
+### Features
+
+- **Complete Register Map**: All 400+ registers documented with scaling factors and units
+- **Batched Reading**: Optimized block configuration for efficient data collection
+- **Full Control**: Write access to all configurable parameters (voltage setpoints, timing, battery settings, grid-tie parameters)
+- **Real-time Monitoring**: Live battery voltage, current, PV input, power output, and temperatures
+- **Home Assistant Integration**: All entities properly configured with device classes, units, and icons
+
+### Register Coverage
+
+| Register Range | Description | Access |
+|----------------|-------------|--------|
+| 4000-4109 | Device identification and PV input data | Read-only |
+| 4110-4139 | Battery and system voltages/currents | Read-only |
+| 4140-4150 | Voltage setpoints (Absorb, Float, Equalize) | Read/Write |
+| 4151-4162 | Battery configuration and protection settings | Read/Write |
+| 4163-4175 | Grid-tie and AC power parameters | Read-only |
+| 4176-4181 | Battery protection thresholds | Read/Write |
+| 4182-4999 | Status codes, diagnostics, and custom data | Read-only |
+
+### Optimized Block Configuration
+
+The example configuration uses three optimized blocks for efficient batched reading:
+
+```yaml
+modbus_tcp_manager:
+  id: classic_modbus
+  host: "192.168.1.100"  # Classic 150 IP address
+  port: 502
+  blocks:
+    # Core metrics - frequently accessed values
+    - start_address: 4114
+      count: 17
+      update_interval: 5s
+    # Setpoints and configuration - less frequently accessed
+    - start_address: 4148
+      count: 33
+      update_interval: 30s
+    # Special current sensor - frequently accessed
+    - start_address: 4370
+      count: 1
+      update_interval: 5s
+```
+
+### Available Sensors
+
+**Core Monitoring:**
+- Battery Voltage, Current, Temperature
+- PV Input Voltage, Current, Power
+- Daily/Total Energy Production
+- Charge State (Resting, Bulk, Absorb, Float, Equalize)
+
+**Advanced Metrics:**
+- Heat Sink, FET, PCB Temperatures
+- Battery SOC (State of Charge)
+- Shunt Current and Power
+- Grid Frequency, Voltage, Current, Power
+
+**Setpoint Values:**
+- Absorb, Float, Equalize Voltages
+- Battery Type, Capacity, Temperature Compensation
+- High/Low Voltage Disconnect/Reconnect
+- Grid Tie Mode, Sell Voltage/Current
+- Battery Protection Thresholds
+
+### Control Capabilities
+
+**Voltage Setpoints:**
+- Absorb Voltage (22.0-32.0V)
+- Float Voltage (22.0-32.0V)
+- Equalize Voltage (22.0-32.0V)
+
+**Timing Controls:**
+- Absorb Time (0-600 minutes)
+- Equalize Time (0-600 minutes)
+
+**Battery Configuration:**
+- Battery Type (0-10)
+- Battery Capacity (10-10000 Ah)
+- Temperature Compensation (-10.0 to +10.0 mV/°C)
+
+**Protection Settings:**
+- High/Low Voltage Disconnect (10.0-150.0V)
+- High/Low Voltage Reconnect (12.0-140.0V)
+- Battery Warning/Shutoff Thresholds
+
+**Grid-Tie Controls:**
+- Grid Tie Mode (Enable/Disable)
+- Sell Voltage (180.0-260.0V)
+- Sell Current (0.0-50.0A)
+- Voltage/Frequency Offsets (±10.0V, ±5.0Hz)
+
+### Example Configuration
+
+See [`charge.yaml`](charge.yaml) for a complete working configuration that provides:
+- 25+ sensor entities for monitoring
+- 18 number entities for full device control
+- Optimized block configuration
+- Connection diagnostics
+- Proper scaling and units
+
+### Usage Notes
+
+- **Scaling**: Many registers use 0.1 scaling (divide by 10 for display)
+- **Signed Values**: Current sensors use signed 16-bit integers
+- **Update Intervals**: Core metrics update every 5 seconds, setpoints every 60 seconds
+- **Safety**: All controls include reasonable min/max limits
+- **Caching**: Block-based reading provides fast response and reduced network load
+
 ## Examples
 
 See the [examples](examples/) directory for complete configuration examples:
