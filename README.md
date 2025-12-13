@@ -55,6 +55,13 @@ modbus_tcp_manager:
   host: "192.168.1.100"  # IP address of your Modbus TCP server
   port: 502              # Default Modbus TCP port
   unit_id: 1             # Modbus unit/slave ID
+  blocks:                # Optional: Define blocks for batched reads
+    - start_address: 10
+      count: 5
+      update_interval: 1s
+    - start_address: 20
+      count: 10
+      update_interval: 5s
 
 # Connection status monitoring
 binary_sensor:
@@ -62,6 +69,38 @@ binary_sensor:
     modbus_tcp_id: modbus_device
     name: "Modbus Connection Status"
     device_class: connectivity
+
+## Batched Reads with Caching
+
+Define blocks of registers to read in batches and cache locally. Sensors reading from cached blocks will use the cached values for faster response and reduced network traffic.
+
+```yaml
+modbus_tcp_manager:
+  id: modbus_device
+  host: "192.168.1.100"
+  port: 502
+  unit_id: 1
+  blocks:
+    - start_address: 10    # Read registers 10-14 every 1 second
+      count: 5
+      update_interval: 1s
+    - start_address: 20    # Read registers 20-29 every 5 seconds
+      count: 10
+      update_interval: 5s
+```
+
+Sensors can read from cached blocks without additional Modbus requests:
+
+```yaml
+# Read temperature from cached register 10
+sensor:
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: modbus_device
+    name: "Temperature"
+    register_address: 10
+    function_code: 3
+    update_interval: 1s  # Can be faster since using cache
+```
 
 # Read temperature from input register 0
 sensor:

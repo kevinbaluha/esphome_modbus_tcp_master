@@ -9,6 +9,7 @@ CONF_UNIT_ID = "unit_id"
 CONF_WATCHDOG_REGISTER = "watchdog_register"
 CONF_WATCHDOG_INTERVAL = "watchdog_interval"
 CONF_SAFE_MODE_REGISTERS = "safe_mode_registers"
+CONF_BLOCKS = "blocks"
 
 # Namespace
 modbus_tcp_ns = cg.esphome_ns.namespace("modbus_tcp")
@@ -24,6 +25,13 @@ SAFE_MODE_REGISTER_SCHEMA = cv.Schema({
     cv.Required("value"): cv.int_range(min=-32768, max=32767),
 })
 
+# Block schema
+BLOCK_SCHEMA = cv.Schema({
+    cv.Required("start_address"): cv.int_range(min=0, max=65535),
+    cv.Required("count"): cv.int_range(min=1, max=125),
+    cv.Required("update_interval"): cv.positive_time_period_milliseconds,
+})
+
 # Configuration schema
 CONFIG_SCHEMA = cv.Schema({
     cv.GenerateID(): cv.declare_id(ModbusTCPManager),
@@ -33,6 +41,7 @@ CONFIG_SCHEMA = cv.Schema({
     cv.Optional(CONF_WATCHDOG_REGISTER): cv.positive_int,
     cv.Optional(CONF_WATCHDOG_INTERVAL, default="10s"): cv.positive_time_period_milliseconds,
     cv.Optional(CONF_SAFE_MODE_REGISTERS, default=[]): cv.All(cv.ensure_list(SAFE_MODE_REGISTER_SCHEMA)),
+    cv.Optional(CONF_BLOCKS, default=[]): cv.ensure_list(BLOCK_SCHEMA),
 }).extend(cv.COMPONENT_SCHEMA)
 
 async def to_code(config):
@@ -51,5 +60,9 @@ async def to_code(config):
     # Add safe mode registers if specified
     for safe_reg in config[CONF_SAFE_MODE_REGISTERS]:
         cg.add(var.add_safe_mode_register(safe_reg["register"], safe_reg["value"]))
+    
+    # Add blocks if specified
+    for block in config[CONF_BLOCKS]:
+        cg.add(var.add_block(block["start_address"], block["count"], block["update_interval"]))
     
     await cg.register_component(var, config)

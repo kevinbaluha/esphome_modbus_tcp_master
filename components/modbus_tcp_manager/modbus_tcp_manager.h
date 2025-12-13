@@ -83,6 +83,23 @@ public:
         
         // Process connection check state machine (non-blocking, max 5ms per call)
         process_connection_check();
+
+        // Update cached blocks
+        for (auto& block : blocks_) {
+            if (now - block.last_update_ms > block.update_interval_ms) {
+                ESP_LOGD(TAG, "Reading block: start %d, count %d", block.start_address, block.count);
+                ModbusResponse response = read_registers(block.start_address, block.count, ModbusFunction::READ_HOLDING_REGISTERS);
+                if (response.success && response.data.size() == block.count) {
+                    block.cache = response.data;
+                    block.cache_valid = true;
+                    block.last_update_ms = now;
+                    ESP_LOGD(TAG, "Updated cache for block starting at %d", block.start_address);
+                } else {
+                    block.cache_valid = false;
+                    ESP_LOGW(TAG, "Failed to read block starting at %d", block.start_address);
+                }
+            }
+        }
         
         // Watchdog handling
         if (watchdog_enabled_ && now - last_watchdog_time_ > watchdog_interval_) {
@@ -369,6 +386,10 @@ private:
                     if (is_connected_) {
                         ESP_LOGW(TAG, "Modbus connection lost to %s:%d", host_.c_str(), port_);
                         is_connected_ = false;
+                        // Invalidate all caches on connection loss
+                        for (auto& block : blocks_) {
+                            block.cache_valid = false;
+                        }
                     }
                 }
                 
