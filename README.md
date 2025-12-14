@@ -8,9 +8,10 @@ A robust external component for ESPHome that provides Modbus TCP client function
 - 📊 **Multiple Data Types** - Read 16-bit signed/unsigned integers with scaling
 - 🔄 **Read & Write Support** - Single register and multiple register operations
 - 🛡️ **Robust Error Handling** - ESP32 stays responsive even when Modbus device is offline
-- 📡 **Connection Monitoring** - Real-time connection status reporting
+- 📡 **Connection Monitoring** - Real-time connection status with configurable check intervals
 - ⚡ **High-Frequency Polling** - Support for 1-second update intervals
-- 🚨 **Optional Watchdog** - Device health monitoring with safe mode
+- 🧵 **Advanced Caching** - Dual-level caching (block + single register) with queuing for offline resilience
+- ⚙️ **Rate Limiting** - Configurable rate limiting to prevent device overload
 - 🔧 **On-Demand Writes** - Automatic writes triggered by sensor value changes
 
 ## Supported Modbus Functions
@@ -54,8 +55,10 @@ modbus_tcp_manager:
   id: modbus_device
   host: "192.168.1.100"  # IP address of your Modbus TCP server
   port: 502              # Default Modbus TCP port
-  unit_id: 1             # Modbus unit/slave ID
-  blocks:                # Optional: Define blocks for batched reads
+  rate_limit_interval: 10ms    # Rate limit between requests
+  connected_check_interval: 10s    # Check connection every 10s when connected
+  disconnected_check_interval: 500ms  # Check connection every 500ms when disconnected
+  blocks:                # Define blocks for optimized batched reads
     - start_address: 10
       count: 5
       update_interval: 1s
@@ -100,6 +103,16 @@ sensor:
     register_address: 10
     function_code: 3
     update_interval: 1s  # Can be faster since using cache
+
+# Combine adjacent blocks for optimal performance
+modbus_tcp_manager:
+  id: modbus_device
+  host: "192.168.1.100"
+  port: 502
+  blocks:
+    - start_address: 10    # Combined block: 10-29 (20 registers)
+      count: 20
+      update_interval: 5s
 ```
 
 # Read temperature from input register 0
@@ -118,25 +131,20 @@ sensor:
 
 ## Advanced Configuration
 
-### With Watchdog and Safe Mode
+### Connection Management
 
 ```yaml
 modbus_tcp_manager:
   id: modbus_device
   host: "192.168.1.100"
   port: 502
-  unit_id: 1
-  
-  # Optional watchdog - device must increment this register
-  watchdog_register: 999
-  watchdog_interval: 10s
-  
-  # Safe mode values written when connection fails
-  safe_mode_registers:
-    - register: 100    # Setpoint register
-      value: 150       # 15.0°C safe setpoint (scaled by 10)
-    - register: 101    # Enable register  
-      value: 0         # Turn OFF when connection lost
+  rate_limit_interval: 5ms     # Minimum time between requests (default: 10ms)
+  connected_check_interval: 30s    # How often to check connection when connected
+  disconnected_check_interval: 1s # How often to check connection when disconnected
+  blocks:
+    - start_address: 10
+      count: 10
+      update_interval: 5s
 ```
 
 ### Multiple Sensors with Different Types
@@ -192,16 +200,8 @@ number:
     optimistic: true
     unit_of_measurement: "°C"
     set_action:
-      then:
-        - lambda: |-
-            auto *modbus = id(modbus_device);
-            if (modbus != nullptr) {
-              int16_t scaled_value = (int16_t)(x * 10);  // Scale to device format
-              bool success = modbus->write_register(100, scaled_value);
-              if (success) {
-                ESP_LOGI("main", "Set temperature setpoint: %.1f°C", x);
-              }
-            }
+      - lambda: |-
+          id(modbus_device).write_register(100, static_cast<uint16_t>(round(x * 10.0)));
 
 switch:
   - platform: template
@@ -209,16 +209,10 @@ switch:
     optimistic: true
     turn_on_action:
       - lambda: |-
-          auto *modbus = id(modbus_device);
-          if (modbus != nullptr) {
-            modbus->write_register(101, 1);  // Write 1 to enable
-          }
+          id(modbus_device).write_register(101, 1);
     turn_off_action:
       - lambda: |-
-          auto *modbus = id(modbus_device);
-          if (modbus != nullptr) {
-            modbus->write_register(101, 0);  // Write 0 to disable
-          }
+          id(modbus_device).write_register(101, 0);
 ```
 
 ### Automatic Writes (On-Demand)
@@ -231,15 +225,10 @@ sensor:
     update_interval: 2s
     # Automatically write to Modbus when sensor updates
     on_value:
-      then:
-        - if:
-            condition:
-              binary_sensor.is_on: modbus_connection
-            then:
-              - lambda: |-
-                  auto *modbus = id(modbus_device);
-                  if (modbus != nullptr && !isnan(x)) {
-                    int16_t scaled = (int16_t)(x * 10);
+      - lambda: |-
+          if (!isnan(x)) {
+            id(modbus_device).write_register(102, static_cast<uint16_t>(round(x * 10.0)));
+          }
                     modbus->write_register(200, scaled);
                   }
 ```
@@ -387,6 +376,102 @@ This component provides complete monitoring and control of the Midnite Solar Cla
 | 4176-4181 | Battery protection thresholds | Read/Write |
 | 4182-4999 | Status codes, diagnostics, and custom data | Read-only |
 
+### Midnite Solar Classic 150 Complete Register Map
+
+| Address | R/W | Description                    | Scale | Units | Implemented | Notes |
+|---------|-----|--------------------------------|-------|-------|-------------|----------------------
+| 4000    | R   | Unit ID                        | 1.0   | -     | No          | Modbus slave address |
+| 4001    | R   | Firmware Version               | 1.0   | -     | No          | Firmware revision |
+| 4002    | R   | Product Model                  | 1.0   | -     | No          | Product identifier |
+| 4003    | R   | Unit Serial Number             | 1.0   | -     | No          | Serial number |
+| 4100    | R   | PV Input Voltage               | 0.1   | V     | Yes         | Solar input voltage |
+| 4101    | R   | PV Input Current               | 0.1   | A     | Yes         | Solar input current |
+| 4102    | R   | PV Input Power                 | 1.0   | W     | Yes         | Solar input power |
+| 4103    | R   | Daily PV kWh                   | 0.1   | kWh   | Yes         | Daily solar energy input |
+| 4104    | R   | PV Input Voltage (Min Today)   | 0.1   | V     | Yes         | Minimum PV voltage today |
+| 4105    | R   | PV Input Voltage (Max Today)   | 0.1   | V     | Yes         | Maximum PV voltage today |
+| 4106    | R   | PV Input Power (Max Today)     | 1.0   | W     | Yes         | Maximum PV power today |
+| 4107    | R   | Yesterday's PV kWh             | 0.1   | kWh   | Yes         | Previous day's solar energy |
+| 4108    | R   | Total PV kWh Lifetime          | 0.1   | kWh   | Yes         | Total lifetime solar energy |
+| 4109    | R   | PV Input Current (Min Today)   | 0.1   | A     | Yes         | Minimum PV current today |
+| 4110    | R   | PV Input Current (Max Today)   | 0.1   | A     | Yes         | Maximum PV current today |
+| 4111    | R   | PV Input Power (Min Today)     | 1.0   | W     | Yes         | Minimum PV power today |
+| 4112    | R   | Battery Voltage (Min Today)    | 0.1   | V     | Yes         | Minimum battery voltage today |
+| 4113    | R   | Battery Voltage (Max Today)    | 0.1   | V     | Yes         | Maximum battery voltage today |
+| 4114    | R   | Battery Voltage                | 0.1   | V     | Yes         | Real-time battery voltage |
+| 4115    | R   | PV Voltage                     | 0.1   | V     | Yes         | Solar panel voltage |
+| 4116    | R   | Charge Current                 | 0.1   | A     | Yes         | Current from controller |
+| 4117    | R   | Daily kWh                      | 0.1   | kWh   | Yes         | Energy produced today |
+| 4118    | R   | Power                          | 1.0   | W     | Yes         | Instantaneous power |
+| 4119    | R   | Charge State                   | 1.0   | -     | Yes         | See state mapping below |
+| 4120    | R   | Battery Current (Min Today)    | 0.1   | A     | Yes         | Minimum battery current today |
+| 4121    | R   | Battery Current (Max Today)    | 0.1   | A     | Yes         | Maximum battery current today |
+| 4122    | R   | Heat Sink Temperature          | 0.1   | °C    | Yes         | Controller heat sink temp |
+| 4123    | R   | Battery Temperature (Sensor)   | 0.1   | °C    | Yes         | External battery temp sensor |
+| 4124    | R   | Ambient Temperature            | 0.1   | °C    | Yes         | Ambient air temperature |
+| 4125    | R   | RTS Temperature                | 0.1   | °C    | Yes         | Remote temperature sensor |
+| 4126    | R   | Battery Voltage (Filtered)     | 0.1   | V     | Yes         | Filtered battery voltage |
+| 4127    | R   | Battery SOC                    | 0.01  | %     | Yes         | Battery state of charge |
+| 4128    | R   | Shunt Current                  | 0.1   | A     | Yes         | Current from battery shunt |
+| 4129    | R   | Shunt Power                    | 1.0   | W     | Yes         | Power from battery shunt |
+| 4130    | R   | Shunt SOC                      | 0.01  | %     | Yes         | SOC from shunt |
+| 4131    | R   | Battery Temperature            | 0.1   | °C    | Yes         | Battery temperature sensor |
+| 4132    | R   | FET Temperature                | 0.1   | °C    | Yes         | Internal FET temperature |
+| 4133    | R   | PCB Temperature                | 0.1   | °C    | Yes         | Circuit board temperature |
+| 4134    | R   | Battery Voltage (12V Scale)    | 0.1   | V     | No          | Battery voltage on 12V scale |
+| 4135    | R   | Battery Voltage (24V Scale)    | 0.1   | V     | No          | Battery voltage on 24V scale |
+| 4136    | R   | Battery Voltage (36V Scale)    | 0.1   | V     | No          | Battery voltage on 36V scale |
+| 4137    | R   | Battery Voltage (48V Scale)    | 0.1   | V     | No          | Battery voltage on 48V scale |
+| 4138    | R   | Battery Voltage (60V Scale)    | 0.1   | V     | No          | Battery voltage on 60V scale |
+| 4139    | R   | Battery Voltage (150V Scale)   | 0.1   | V     | No          | Battery voltage on 150V scale |
+| 4140    | R   | Charge Current (12V Scale)     | 0.1   | A     | No          | Charge current on 12V scale |
+| 4141    | R   | Charge Current (24V Scale)     | 0.1   | A     | No          | Charge current on 24V scale |
+| 4142    | R   | Charge Current (36V Scale)     | 0.1   | A     | No          | Charge current on 36V scale |
+| 4143    | R   | Charge Current (48V Scale)     | 0.1   | A     | No          | Charge current on 48V scale |
+| 4144    | R   | Charge Current (60V Scale)     | 0.1   | A     | No          | Charge current on 60V scale |
+| 4145    | R   | Charge Current (150V Scale)    | 0.1   | A     | No          | Charge current on 150V scale |
+| 4146    | R   | MPPT Efficiency                | 1.0   | %     | No          | MPPT conversion efficiency |
+| 4147    | R   | Battery Voltage (Calibrated)   | 0.1   | V     | No          | Calibrated battery voltage |
+| 4148    | R/W | Absorb Voltage Setpoint        | 0.1   | V     | Yes         | Absorb voltage setpoint |
+| 4149    | R/W | Float Voltage Setpoint         | 0.1   | V     | Yes         | Float voltage setpoint |
+| 4150    | R/W | Equalize Voltage Setpoint      | 0.1   | V     | Yes         | Equalize voltage setpoint |
+| 4151    | R/W | Absorb Time Setpoint           | 1.0   | min   | Yes         | Absorb time limit |
+| 4152    | R/W | Equalize Time Setpoint         | 1.0   | min   | Yes         | Equalize time limit |
+| 4153    | R/W | Battery Type                   | 1.0   | -     | Yes         | Battery chemistry type |
+| 4154    | R/W | Battery Capacity               | 1.0   | Ah    | Yes         | Battery capacity |
+| 4155    | R/W | Temperature Compensation       | 0.1   | mV/°C| Yes         | Temperature compensation |
+| 4156    | R/W | High Voltage Disconnect        | 0.1   | V     | Yes         | High voltage disconnect |
+| 4157    | R/W | Low Voltage Disconnect         | 0.1   | V     | Yes         | Low voltage disconnect |
+| 4158    | R/W | High Voltage Reconnect         | 0.1   | V     | Yes         | High voltage reconnect |
+| 4159    | R/W | Low Voltage Reconnect          | 0.1   | V     | Yes         | Low voltage reconnect |
+| 4160    | R/W | Grid Tie Mode                  | 1.0   | -     | Yes         | Grid tie enable/disable |
+| 4161    | R/W | Sell Voltage Setpoint          | 0.1   | V     | Yes         | Grid sell voltage |
+| 4162    | R/W | Sell Amps Setpoint             | 0.1   | A     | Yes         | Grid sell current limit |
+| 4163    | R   | Grid Frequency                 | 0.1   | Hz    | No          | AC grid frequency |
+| 4164    | R   | Grid Voltage                   | 0.1   | V     | No          | AC grid voltage |
+| 4165    | R   | Grid Current                   | 0.1   | A     | No          | AC grid current |
+| 4166    | R   | Grid Power                     | 1.0   | W     | No          | AC grid power |
+| 4167    | R   | Grid Energy Today              | 0.1   | kWh   | No          | Grid energy today |
+| 4168    | R   | Grid Energy Total              | 0.1   | kWh   | No          | Grid energy total |
+| 4169    | R   | Inverter Efficiency            | 1.0   | %     | No          | Inverter efficiency |
+| 4170    | R   | Inverter Temperature           | 0.1   | °C    | No          | Inverter temperature |
+| 4171    | R   | AC Load Voltage                | 0.1   | V     | No          | AC load voltage |
+| 4172    | R   | AC Load Current                | 0.1   | A     | No          | AC load current |
+| 4173    | R   | AC Load Power                  | 1.0   | W     | No          | AC load power |
+| 4174    | R   | AC Load Energy Today           | 0.1   | kWh   | No          | AC load energy today |
+| 4175    | R   | AC Load Energy Total           | 0.1   | kWh   | No          | AC load energy total |
+| 4176    | R/W | Low Battery Warning            | 0.1   | V     | Yes         | Low battery warning voltage |
+| 4177    | R/W | Low Battery Shutoff            | 0.1   | V     | Yes         | Low battery shutoff voltage |
+| 4178    | R/W | High Battery Warning           | 0.1   | V     | Yes         | High battery warning voltage |
+| 4179    | R/W | High Battery Shutoff           | 0.1   | V     | Yes         | High battery shutoff voltage |
+| 4180    | R/W | Grid Tie Voltage Offset        | 0.1   | V     | Yes         | Grid tie voltage offset |
+| 4181    | R/W | Grid Tie Frequency Offset      | 0.1   | Hz    | Yes         | Grid tie frequency offset |
+| 4182    | R   | Error Code                     | 1.0   | -     | No          | Current error code |
+| 4183    | R   | Warning Code                   | 1.0   | -     | No          | Current warning code |
+| 4184    | R   | Status Flags                   | 1.0   | -     | No          | Status bit flags |
+| 4185    | R   | System Time                    | 1.0   | s     | No          | System uptime |
+| 4186    | R   | Last Reset Time                | 1.0   | s     | No          | Time since last reset |
+
 ### Optimized Block Configuration
 
 The example configuration uses three optimized blocks for efficient batched reading:
@@ -396,10 +481,13 @@ modbus_tcp_manager:
   id: classic_modbus
   host: "192.168.1.100"  # Classic 150 IP address
   port: 502
+  rate_limit_interval: 10ms
+  connected_check_interval: 10s
+  disconnected_check_interval: 500ms
   blocks:
-    # Core metrics - frequently accessed values
-    - start_address: 4114
-      count: 17
+    # Core metrics & PV stats - frequently accessed values
+    - start_address: 4100
+      count: 34
       update_interval: 5s
     # Setpoints and configuration - less frequently accessed
     - start_address: 4148
@@ -470,11 +558,13 @@ See [`charge.yaml`](charge.yaml) for a complete working configuration that provi
 
 ### Usage Notes
 
-- **Scaling**: Many registers use 0.1 scaling (divide by 10 for display)
+- **Scaling**: Many registers use 0.1 scaling (divide by 10 for display), SOC uses 0.01 scaling
 - **Signed Values**: Current sensors use signed 16-bit integers
-- **Update Intervals**: Core metrics update every 5 seconds, setpoints every 60 seconds
+- **Update Intervals**: Core metrics & PV stats update every 5 seconds, setpoints every 60 seconds
+- **Connection Management**: Automatic reconnection with configurable check intervals
+- **Rate Limiting**: Prevents device overload with configurable request spacing
+- **Caching**: Dual-level caching (block + single register) with offline queuing
 - **Safety**: All controls include reasonable min/max limits
-- **Caching**: Block-based reading provides fast response and reduced network load
 
 ## Examples
 
