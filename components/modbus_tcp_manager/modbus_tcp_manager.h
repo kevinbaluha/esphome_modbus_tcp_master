@@ -795,9 +795,10 @@ public:
             uint32_t now = millis();
 
             if (now - last_any_update < rate_limit) {
-                ESP_LOGV(TAG, "Rate limiting sensor %d, skipping update", register_address_);
+                ESP_LOGD(TAG, "Rate limiting sensor %d, skipping update (interval: %dms)", register_address_, rate_limit);
                 return;
             }
+            ESP_LOGD(TAG, "Rate limiting check passed for sensor %d (interval: %dms)", register_address_, rate_limit);
             last_any_update = now;
         }
 
