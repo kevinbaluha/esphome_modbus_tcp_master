@@ -82,8 +82,16 @@ public:
         ESP_LOGD(TAG, "Watchdog enabled on register %d", reg);
     }
     
-    void set_watchdog_interval(uint32_t interval) { 
-        watchdog_interval_ = interval; 
+    void set_watchdog_interval(uint32_t interval) {
+        watchdog_interval_ = interval;
+    }
+
+    void set_connected_check_interval(uint32_t interval) {
+        connected_check_interval_ms_ = interval;
+    }
+
+    void set_disconnected_check_interval(uint32_t interval) {
+        disconnected_check_interval_ms_ = interval;
     }
     
     void add_safe_mode_register(uint16_t reg, int16_t value) {
@@ -99,8 +107,9 @@ public:
     void loop() override {
         uint32_t now = millis();
         
-        // Non-blocking connection health check - keep 5 second interval
-        if (now - last_connection_attempt_ > 5000) {
+        // Non-blocking connection health check - configurable intervals
+        uint32_t check_interval = is_connected_ ? connected_check_interval_ms_ : disconnected_check_interval_ms_;
+        if (now - last_connection_attempt_ > check_interval) {
             last_connection_attempt_ = now;
             start_connection_check();  // Start non-blocking check
         }
@@ -352,6 +361,8 @@ private:
     uint8_t unit_id_;
     bool is_connected_;
     uint32_t last_connection_attempt_;
+    uint32_t connected_check_interval_ms_ = 5000;
+    uint32_t disconnected_check_interval_ms_ = 1000;
     uint16_t transaction_id_ = 1;
     
     // Watchdog variables
