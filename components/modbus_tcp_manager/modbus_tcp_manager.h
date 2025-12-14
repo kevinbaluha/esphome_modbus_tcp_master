@@ -107,7 +107,7 @@ public:
                     block.cache = response.data;
                     block.cache_valid = true;
                     block.last_update_ms = now;
-                    ESP_LOGD(TAG, "Updated cache for block starting at %d", block.start_address);
+                    ESP_LOGI(TAG, "Block updated: start %d, count %d", block.start_address, block.count);
                 } else {
                     block.cache_valid = false;
                     ESP_LOGW(TAG, "Failed to read block starting at %d", block.start_address);
@@ -147,6 +147,22 @@ public:
 
     // Read single register
     ModbusResponse read_register(uint16_t address, ModbusFunction function = ModbusFunction::READ_HOLDING_REGISTERS) {
+        // Check if register is in a cached block first
+        for (auto& block : blocks_) {
+            if (block.cache_valid && address >= block.start_address &&
+                address < block.start_address + block.count) {
+                uint16_t index = address - block.start_address;
+                if (index < block.cache.size()) {
+                    ModbusResponse response;
+                    response.success = true;
+                    response.data = {block.cache[index]};
+                    ESP_LOGD(TAG, "Retrieved register %d from cache (block starting at %d)", address, block.start_address);
+                    return response;
+                }
+            }
+        }
+
+        // Not in cache, read from device
         return read_registers(address, 1, function);
     }
 
