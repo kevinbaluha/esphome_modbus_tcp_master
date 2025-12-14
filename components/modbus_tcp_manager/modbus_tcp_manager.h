@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <algorithm>
+#include <map>
 
 #ifdef USE_ESP32
 #include "lwip/sockets.h"
@@ -47,6 +49,14 @@ struct Block {
     uint32_t last_update_ms = 0;
     std::vector<uint16_t> cache;
     bool cache_valid = false;
+};
+
+struct PendingBlock {
+    uint16_t start_address;
+    uint16_t count;
+    ModbusFunction function;
+    bool is_defined_block;
+    size_t block_index; // -1 if not defined block
 };
 
 class ModbusTCPManager : public Component {
@@ -99,19 +109,64 @@ public:
         process_connection_check();
 
         // Update cached blocks
-        for (auto& block : blocks_) {
+        for (size_t i = 0; i < blocks_.size(); ++i) {
+            auto& block = blocks_[i];
             if (now - block.last_update_ms > block.update_interval_ms) {
-                ESP_LOGD(TAG, "Reading block: start %d, count %d", block.start_address, block.count);
-                ModbusResponse response = read_registers(block.start_address, block.count, ModbusFunction::READ_HOLDING_REGISTERS);
-                if (response.success && response.data.size() == block.count) {
-                    block.cache = response.data;
-                    block.cache_valid = true;
-                    block.last_update_ms = now;
-                    ESP_LOGI(TAG, "Block updated: start %d, count %d", block.start_address, block.count);
+                if (is_connected_) {
+                    ESP_LOGD(TAG, "Reading block: start %d, count %d", block.start_address, block.count);
+                    ModbusResponse response = read_registers(block.start_address, block.count, ModbusFunction::READ_HOLDING_REGISTERS);
+                    if (response.success && response.data.size() == block.count) {
+                        block.cache = response.data;
+                        block.cache_valid = true;
+                        block.last_update_ms = now;
+                        ESP_LOGI(TAG, "Block updated: start %d, count %d", block.start_address, block.count);
+                    } else {
+                        block.cache_valid = false;
+                        ESP_LOGW(TAG, "Failed to read block starting at %d", block.start_address);
+                    }
                 } else {
-                    block.cache_valid = false;
-                    ESP_LOGW(TAG, "Failed to read block starting at %d", block.start_address);
+                    // Queue block for later if not already queued
+                    bool already_queued = false;
+                    for (auto& pb : pending_blocks_) {
+                        if (pb.is_defined_block && pb.block_index == i) {
+                            already_queued = true;
+                            break;
+                        }
+                    }
+                    if (!already_queued) {
+                        pending_blocks_.push_back({block.start_address, block.count, ModbusFunction::READ_HOLDING_REGISTERS, true, i});
+                        ESP_LOGD(TAG, "Queued block update for start %d", block.start_address);
+                    }
                 }
+            }
+        }
+
+        // Process pending blocks/reads when connected
+        if (is_connected_ && !pending_blocks_.empty()) {
+            for (auto it = pending_blocks_.begin(); it != pending_blocks_.end(); ) {
+                ESP_LOGD(TAG, "Processing queued %s: start %d, count %d", it->is_defined_block ? "block" : "read", it->start_address, it->count);
+                ModbusResponse response = read_registers(it->start_address, it->count, it->function);
+                if (response.success && response.data.size() == it->count) {
+                    if (it->is_defined_block && it->block_index < blocks_.size()) {
+                        auto& block = blocks_[it->block_index];
+                        block.cache = response.data;
+                        block.cache_valid = true;
+                        block.last_update_ms = now;
+                        ESP_LOGI(TAG, "Queued block updated: start %d, count %d", block.start_address, block.count);
+                    } else {
+                        // Update single cache
+                        single_cache_[it->start_address] = response.data[0];
+                        ESP_LOGD(TAG, "Queued individual read succeeded for register %d", it->start_address);
+                    }
+                } else {
+                    if (it->is_defined_block && it->block_index < blocks_.size()) {
+                        blocks_[it->block_index].cache_valid = false;
+                        ESP_LOGW(TAG, "Failed to read queued block starting at %d", it->start_address);
+                    } else {
+                        ESP_LOGW(TAG, "Failed to read queued register %d", it->start_address);
+                    }
+                }
+                it = pending_blocks_.erase(it);
             }
         }
         
@@ -162,7 +217,27 @@ public:
             }
         }
 
-        // Not in cache, read from device
+        // Check single register cache
+        auto it = single_cache_.find(address);
+        if (it != single_cache_.end()) {
+            ModbusResponse response;
+            response.success = true;
+            response.data = {it->second};
+            ESP_LOGD(TAG, "Retrieved register %d from single cache", address);
+            return response;
+        }
+
+        // If not connected, queue the read as a single-item block
+        if (!is_connected_) {
+            pending_blocks_.push_back({address, 1, function, false, (size_t)-1});
+            ESP_LOGD(TAG, "Queued individual read for register %d", address);
+            ModbusResponse response;
+            response.success = false;
+            response.error_message = "Queued (not connected)";
+            return response;
+        }
+
+        // Connected, read from device
         return read_registers(address, 1, function);
     }
 
@@ -307,6 +382,8 @@ private:
 
     // Block configuration for batched reads
     std::vector<Block> blocks_;
+    std::vector<PendingBlock> pending_blocks_;
+    std::map<uint16_t, uint16_t> single_cache_;
 
     // Start non-blocking connection check
     void start_connection_check() {
