@@ -93,6 +93,14 @@ public:
     void set_disconnected_check_interval(uint32_t interval) {
         disconnected_check_interval_ms_ = interval;
     }
+
+    void set_rate_limit_interval(uint32_t interval) {
+        rate_limit_interval_ms_ = interval;
+    }
+
+    uint32_t get_rate_limit_interval() const {
+        return rate_limit_interval_ms_;
+    }
     
     void add_safe_mode_register(uint16_t reg, int16_t value) {
         safe_mode_registers_.push_back({reg, value});
@@ -363,6 +371,7 @@ private:
     uint32_t last_connection_attempt_;
     uint32_t connected_check_interval_ms_ = 5000;
     uint32_t disconnected_check_interval_ms_ = 1000;
+    uint32_t rate_limit_interval_ms_ = 200;
     uint16_t transaction_id_ = 1;
     
     // Watchdog variables
@@ -779,15 +788,18 @@ public:
             }
         }
 
-        // Simple rate limiting to prevent all sensors updating simultaneously
-        static uint32_t last_any_update = 0;
-        uint32_t now = millis();
-        
-        if (now - last_any_update < 200) {
-            ESP_LOGV(TAG, "Rate limiting sensor %d, skipping update", register_address_);
-            return;
+        // Rate limiting to prevent all sensors updating simultaneously (configurable)
+        uint32_t rate_limit = parent_->get_rate_limit_interval();
+        if (rate_limit > 0) {
+            static uint32_t last_any_update = 0;
+            uint32_t now = millis();
+
+            if (now - last_any_update < rate_limit) {
+                ESP_LOGV(TAG, "Rate limiting sensor %d, skipping update", register_address_);
+                return;
+            }
+            last_any_update = now;
         }
-        last_any_update = now;
 
         ModbusFunction func = (function_code_ == 4) ? 
             ModbusFunction::READ_INPUT_REGISTERS : 

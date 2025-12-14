@@ -12,6 +12,7 @@ CONF_SAFE_MODE_REGISTERS = "safe_mode_registers"
 CONF_BLOCKS = "blocks"
 CONF_CONNECTED_CHECK_INTERVAL = "connected_check_interval"
 CONF_DISCONNECTED_CHECK_INTERVAL = "disconnected_check_interval"
+CONF_RATE_LIMIT_INTERVAL = "rate_limit_interval"
 
 # Namespace
 modbus_tcp_ns = cg.esphome_ns.namespace("modbus_tcp")
@@ -46,6 +47,7 @@ CONFIG_SCHEMA = cv.Schema({
     cv.Optional(CONF_BLOCKS, default=[]): cv.ensure_list(BLOCK_SCHEMA),
     cv.Optional(CONF_CONNECTED_CHECK_INTERVAL, default="5s"): cv.positive_time_period_milliseconds,
     cv.Optional(CONF_DISCONNECTED_CHECK_INTERVAL, default="1s"): cv.positive_time_period_milliseconds,
+    cv.Optional(CONF_RATE_LIMIT_INTERVAL, default="200ms"): cv.positive_time_period_milliseconds,
 }).extend(cv.COMPONENT_SCHEMA)
 
 async def to_code(config):
@@ -72,5 +74,6 @@ async def to_code(config):
     # Set check intervals
     cg.add(var.set_connected_check_interval(config[CONF_CONNECTED_CHECK_INTERVAL]))
     cg.add(var.set_disconnected_check_interval(config[CONF_DISCONNECTED_CHECK_INTERVAL]))
+    cg.add(var.set_rate_limit_interval(config[CONF_RATE_LIMIT_INTERVAL]))
 
     await cg.register_component(var, config)
