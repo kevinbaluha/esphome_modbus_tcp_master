@@ -352,20 +352,22 @@ button:
 - Configurable register values for safe operation
 - Manual recovery when connection restored
 
-## Midnite Solar Classic 150 Integration
+## Device Implementations
 
-This component provides complete monitoring and control of the Midnite Solar Classic 150 MPPT Charge Controller via Modbus TCP. The Classic 150 exposes over 400 registers with comprehensive solar charging data, battery management, and grid-tie functionality.
+This component has been successfully implemented with various Modbus TCP devices. Below are documented implementations with complete configurations:
 
-### Features
+### Midnite Solar Classic 150 MPPT Charge Controller
 
+A comprehensive implementation providing complete monitoring and control of the Midnite Solar Classic 150 MPPT Charge Controller via Modbus TCP. The Classic 150 exposes over 400 registers with comprehensive solar charging data, battery management, and grid-tie functionality.
+
+**Features:**
 - **Complete Register Map**: All 400+ registers documented with scaling factors and units
 - **Batched Reading**: Optimized block configuration for efficient data collection
 - **Full Control**: Write access to all configurable parameters (voltage setpoints, timing, battery settings, grid-tie parameters)
 - **Real-time Monitoring**: Live battery voltage, current, PV input, power output, and temperatures
 - **Home Assistant Integration**: All entities properly configured with device classes, units, and icons
 
-### Register Coverage
-
+**Register Coverage:**
 | Register Range | Description | Access |
 |----------------|-------------|--------|
 | 4000-4109 | Device identification and PV input data | Read-only |
@@ -376,195 +378,30 @@ This component provides complete monitoring and control of the Midnite Solar Cla
 | 4176-4181 | Battery protection thresholds | Read/Write |
 | 4182-4999 | Status codes, diagnostics, and custom data | Read-only |
 
-### Midnite Solar Classic 150 Complete Register Map
-
-| Address | R/W | Description                    | Scale | Units | Implemented | Notes |
-|---------|-----|--------------------------------|-------|-------|-------------|----------------------
-| 4000    | R   | Unit ID                        | 1.0   | -     | No          | Modbus slave address |
-| 4001    | R   | Firmware Version               | 1.0   | -     | No          | Firmware revision |
-| 4002    | R   | Product Model                  | 1.0   | -     | No          | Product identifier |
-| 4003    | R   | Unit Serial Number             | 1.0   | -     | No          | Serial number |
-| 4100    | R   | PV Input Voltage               | 0.1   | V     | Yes         | Solar input voltage |
-| 4101    | R   | PV Input Current               | 0.1   | A     | Yes         | Solar input current |
-| 4102    | R   | PV Input Power                 | 1.0   | W     | Yes         | Solar input power |
-| 4103    | R   | Daily PV kWh                   | 0.1   | kWh   | Yes         | Daily solar energy input |
-| 4104    | R   | PV Input Voltage (Min Today)   | 0.1   | V     | Yes         | Minimum PV voltage today |
-| 4105    | R   | PV Input Voltage (Max Today)   | 0.1   | V     | Yes         | Maximum PV voltage today |
-| 4106    | R   | PV Input Power (Max Today)     | 1.0   | W     | Yes         | Maximum PV power today |
-| 4107    | R   | Yesterday's PV kWh             | 0.1   | kWh   | Yes         | Previous day's solar energy |
-| 4108    | R   | Total PV kWh Lifetime          | 0.1   | kWh   | Yes         | Total lifetime solar energy |
-| 4109    | R   | PV Input Current (Min Today)   | 0.1   | A     | Yes         | Minimum PV current today |
-| 4110    | R   | PV Input Current (Max Today)   | 0.1   | A     | Yes         | Maximum PV current today |
-| 4111    | R   | PV Input Power (Min Today)     | 1.0   | W     | Yes         | Minimum PV power today |
-| 4112    | R   | Battery Voltage (Min Today)    | 0.1   | V     | Yes         | Minimum battery voltage today |
-| 4113    | R   | Battery Voltage (Max Today)    | 0.1   | V     | Yes         | Maximum battery voltage today |
-| 4114    | R   | Battery Voltage                | 0.1   | V     | Yes         | Real-time battery voltage |
-| 4115    | R   | PV Voltage                     | 0.1   | V     | Yes         | Solar panel voltage |
-| 4116    | R   | Charge Current                 | 0.1   | A     | Yes         | Current from controller |
-| 4117    | R   | Daily kWh                      | 0.1   | kWh   | Yes         | Energy produced today |
-| 4118    | R   | Power                          | 1.0   | W     | Yes         | Instantaneous power |
-| 4119    | R   | Charge State                   | 1.0   | -     | Yes         | See state mapping below |
-| 4120    | R   | Battery Current (Min Today)    | 0.1   | A     | Yes         | Minimum battery current today |
-| 4121    | R   | Battery Current (Max Today)    | 0.1   | A     | Yes         | Maximum battery current today |
-| 4122    | R   | Heat Sink Temperature          | 0.1   | °C    | Yes         | Controller heat sink temp |
-| 4123    | R   | Battery Temperature (Sensor)   | 0.1   | °C    | Yes         | External battery temp sensor |
-| 4124    | R   | Ambient Temperature            | 0.1   | °C    | Yes         | Ambient air temperature |
-| 4125    | R   | RTS Temperature                | 0.1   | °C    | Yes         | Remote temperature sensor |
-| 4126    | R   | Battery Voltage (Filtered)     | 0.1   | V     | Yes         | Filtered battery voltage |
-| 4127    | R   | Battery SOC                    | 0.01  | %     | Yes         | Battery state of charge |
-| 4128    | R   | Shunt Current                  | 0.1   | A     | Yes         | Current from battery shunt |
-| 4129    | R   | Shunt Power                    | 1.0   | W     | Yes         | Power from battery shunt |
-| 4130    | R   | Shunt SOC                      | 0.01  | %     | Yes         | SOC from shunt |
-| 4131    | R   | Battery Temperature            | 0.1   | °C    | Yes         | Battery temperature sensor |
-| 4132    | R   | FET Temperature                | 0.1   | °C    | Yes         | Internal FET temperature |
-| 4133    | R   | PCB Temperature                | 0.1   | °C    | Yes         | Circuit board temperature |
-| 4134    | R   | Battery Voltage (12V Scale)    | 0.1   | V     | No          | Battery voltage on 12V scale |
-| 4135    | R   | Battery Voltage (24V Scale)    | 0.1   | V     | No          | Battery voltage on 24V scale |
-| 4136    | R   | Battery Voltage (36V Scale)    | 0.1   | V     | No          | Battery voltage on 36V scale |
-| 4137    | R   | Battery Voltage (48V Scale)    | 0.1   | V     | No          | Battery voltage on 48V scale |
-| 4138    | R   | Battery Voltage (60V Scale)    | 0.1   | V     | No          | Battery voltage on 60V scale |
-| 4139    | R   | Battery Voltage (150V Scale)   | 0.1   | V     | No          | Battery voltage on 150V scale |
-| 4140    | R   | Charge Current (12V Scale)     | 0.1   | A     | No          | Charge current on 12V scale |
-| 4141    | R   | Charge Current (24V Scale)     | 0.1   | A     | No          | Charge current on 24V scale |
-| 4142    | R   | Charge Current (36V Scale)     | 0.1   | A     | No          | Charge current on 36V scale |
-| 4143    | R   | Charge Current (48V Scale)     | 0.1   | A     | No          | Charge current on 48V scale |
-| 4144    | R   | Charge Current (60V Scale)     | 0.1   | A     | No          | Charge current on 60V scale |
-| 4145    | R   | Charge Current (150V Scale)    | 0.1   | A     | No          | Charge current on 150V scale |
-| 4146    | R   | MPPT Efficiency                | 1.0   | %     | No          | MPPT conversion efficiency |
-| 4147    | R   | Battery Voltage (Calibrated)   | 0.1   | V     | No          | Calibrated battery voltage |
-| 4148    | R/W | Absorb Voltage Setpoint        | 0.1   | V     | Yes         | Absorb voltage setpoint |
-| 4149    | R/W | Float Voltage Setpoint         | 0.1   | V     | Yes         | Float voltage setpoint |
-| 4150    | R/W | Equalize Voltage Setpoint      | 0.1   | V     | Yes         | Equalize voltage setpoint |
-| 4151    | R/W | Absorb Time Setpoint           | 1.0   | min   | Yes         | Absorb time limit |
-| 4152    | R/W | Equalize Time Setpoint         | 1.0   | min   | Yes         | Equalize time limit |
-| 4153    | R/W | Battery Type                   | 1.0   | -     | Yes         | Battery chemistry type |
-| 4154    | R/W | Battery Capacity               | 1.0   | Ah    | Yes         | Battery capacity |
-| 4155    | R/W | Temperature Compensation       | 0.1   | mV/°C| Yes         | Temperature compensation |
-| 4156    | R/W | High Voltage Disconnect        | 0.1   | V     | Yes         | High voltage disconnect |
-| 4157    | R/W | Low Voltage Disconnect         | 0.1   | V     | Yes         | Low voltage disconnect |
-| 4158    | R/W | High Voltage Reconnect         | 0.1   | V     | Yes         | High voltage reconnect |
-| 4159    | R/W | Low Voltage Reconnect          | 0.1   | V     | Yes         | Low voltage reconnect |
-| 4160    | R/W | Grid Tie Mode                  | 1.0   | -     | Yes         | Grid tie enable/disable |
-| 4161    | R/W | Sell Voltage Setpoint          | 0.1   | V     | Yes         | Grid sell voltage |
-| 4162    | R/W | Sell Amps Setpoint             | 0.1   | A     | Yes         | Grid sell current limit |
-| 4163    | R   | Grid Frequency                 | 0.1   | Hz    | No          | AC grid frequency |
-| 4164    | R   | Grid Voltage                   | 0.1   | V     | No          | AC grid voltage |
-| 4165    | R   | Grid Current                   | 0.1   | A     | No          | AC grid current |
-| 4166    | R   | Grid Power                     | 1.0   | W     | No          | AC grid power |
-| 4167    | R   | Grid Energy Today              | 0.1   | kWh   | No          | Grid energy today |
-| 4168    | R   | Grid Energy Total              | 0.1   | kWh   | No          | Grid energy total |
-| 4169    | R   | Inverter Efficiency            | 1.0   | %     | No          | Inverter efficiency |
-| 4170    | R   | Inverter Temperature           | 0.1   | °C    | No          | Inverter temperature |
-| 4171    | R   | AC Load Voltage                | 0.1   | V     | No          | AC load voltage |
-| 4172    | R   | AC Load Current                | 0.1   | A     | No          | AC load current |
-| 4173    | R   | AC Load Power                  | 1.0   | W     | No          | AC load power |
-| 4174    | R   | AC Load Energy Today           | 0.1   | kWh   | No          | AC load energy today |
-| 4175    | R   | AC Load Energy Total           | 0.1   | kWh   | No          | AC load energy total |
-| 4176    | R/W | Low Battery Warning            | 0.1   | V     | Yes         | Low battery warning voltage |
-| 4177    | R/W | Low Battery Shutoff            | 0.1   | V     | Yes         | Low battery shutoff voltage |
-| 4178    | R/W | High Battery Warning           | 0.1   | V     | Yes         | High battery warning voltage |
-| 4179    | R/W | High Battery Shutoff           | 0.1   | V     | Yes         | High battery shutoff voltage |
-| 4180    | R/W | Grid Tie Voltage Offset        | 0.1   | V     | Yes         | Grid tie voltage offset |
-| 4181    | R/W | Grid Tie Frequency Offset      | 0.1   | Hz    | Yes         | Grid tie frequency offset |
-| 4182    | R   | Error Code                     | 1.0   | -     | No          | Current error code |
-| 4183    | R   | Warning Code                   | 1.0   | -     | No          | Current warning code |
-| 4184    | R   | Status Flags                   | 1.0   | -     | No          | Status bit flags |
-| 4185    | R   | System Time                    | 1.0   | s     | No          | System uptime |
-| 4186    | R   | Last Reset Time                | 1.0   | s     | No          | Time since last reset |
-
-### Optimized Block Configuration
-
-The example configuration uses three optimized blocks for efficient batched reading:
-
-```yaml
-modbus_tcp_manager:
-  id: classic_modbus
-  host: "192.168.1.100"  # Classic 150 IP address
-  port: 502
-  rate_limit_interval: 10ms
-  connected_check_interval: 10s
-  disconnected_check_interval: 500ms
-  blocks:
-    # Core metrics & PV stats - frequently accessed values
-    - start_address: 4100
-      count: 34
-      update_interval: 5s
-    # Setpoints and configuration - less frequently accessed
-    - start_address: 4148
-      count: 33
-      update_interval: 30s
-    # Special current sensor - frequently accessed
-    - start_address: 4370
-      count: 1
-      update_interval: 5s
-```
-
-### Available Sensors
-
-**Core Monitoring:**
+**Available Sensors:**
 - Battery Voltage, Current, Temperature
 - PV Input Voltage, Current, Power
 - Daily/Total Energy Production
 - Charge State (Resting, Bulk, Absorb, Float, Equalize)
-
-**Advanced Metrics:**
 - Heat Sink, FET, PCB Temperatures
 - Battery SOC (State of Charge)
 - Shunt Current and Power
-- Grid Frequency, Voltage, Current, Power
 
-**Setpoint Values:**
-- Absorb, Float, Equalize Voltages
-- Battery Type, Capacity, Temperature Compensation
-- High/Low Voltage Disconnect/Reconnect
-- Grid Tie Mode, Sell Voltage/Current
-- Battery Protection Thresholds
+**Control Capabilities:**
+- Voltage Setpoints (Absorb, Float, Equalize)
+- Timing Controls (Absorb/Equalize Time)
+- Battery Configuration (Type, Capacity, Temperature Compensation)
+- Protection Settings (High/Low Voltage Disconnect/Reconnect)
+- Grid-Tie Controls (Mode, Sell Voltage/Current, Offsets)
 
-### Control Capabilities
+**Example Configuration:**
+See [`charge.yaml`](charge.yaml) for a complete working configuration that provides 25+ sensor entities for monitoring and 18 number entities for full device control.
 
-**Voltage Setpoints:**
-- Absorb Voltage (22.0-32.0V)
-- Float Voltage (22.0-32.0V)
-- Equalize Voltage (22.0-32.0V)
-
-**Timing Controls:**
-- Absorb Time (0-600 minutes)
-- Equalize Time (0-600 minutes)
-
-**Battery Configuration:**
-- Battery Type (0-10)
-- Battery Capacity (10-10000 Ah)
-- Temperature Compensation (-10.0 to +10.0 mV/°C)
-
-**Protection Settings:**
-- High/Low Voltage Disconnect (10.0-150.0V)
-- High/Low Voltage Reconnect (12.0-140.0V)
-- Battery Warning/Shutoff Thresholds
-
-**Grid-Tie Controls:**
-- Grid Tie Mode (Enable/Disable)
-- Sell Voltage (180.0-260.0V)
-- Sell Current (0.0-50.0A)
-- Voltage/Frequency Offsets (±10.0V, ±5.0Hz)
-
-### Example Configuration
-
-See [`charge.yaml`](charge.yaml) for a complete working configuration that provides:
-- 25+ sensor entities for monitoring
-- 18 number entities for full device control
-- Optimized block configuration
-- Connection diagnostics
-- Proper scaling and units
-
-### Usage Notes
-
-- **Scaling**: Many registers use 0.1 scaling (divide by 10 for display), SOC uses 0.01 scaling
-- **Signed Values**: Current sensors use signed 16-bit integers
-- **Update Intervals**: Core metrics & PV stats update every 5 seconds, setpoints every 60 seconds
-- **Connection Management**: Automatic reconnection with configurable check intervals
-- **Rate Limiting**: Prevents device overload with configurable request spacing
-- **Caching**: Dual-level caching (block + single register) with offline queuing
-- **Safety**: All controls include reasonable min/max limits
+**Usage Notes:**
+- Many registers use 0.1 scaling (divide by 10 for display), SOC uses 0.01 scaling
+- Current sensors use signed 16-bit integers
+- Optimized block configuration for efficient batched reading
+- All controls include reasonable min/max limits
 
 ## Examples
 

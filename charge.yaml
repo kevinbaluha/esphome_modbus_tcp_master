@@ -1,0 +1,1370 @@
+# =============================================================================
+# CLASSIC 150 REGISTER MAP - OutBack Power Systems
+# =============================================================================
+# This configuration monitors an OutBack Classic 150 MPPT Charge Controller
+# via Modbus TCP. All registers are holding registers (function code 3).
+#
+# COMPLETE MIDNITE SOLAR CLASSIC 150 REGISTER MAP:
+# Address | R/W | Description                    | Scale | Units | Implemented | Notes
+# --------|-----|--------------------------------|-------|-------|-------------|----------------------
+# 4000    | R   | Unit ID                        | 1.0   | -     | Yes         | Modbus slave address
+# 4001    | R   | Firmware Version               | 1.0   | -     | Yes         | Firmware revision
+# 4002    | R   | Product Model                  | 1.0   | -     | Yes         | Product identifier
+# 4003    | R   | Unit Serial Number             | 1.0   | -     | Yes         | Serial number
+# 4100    | R   | PV Input Voltage               | 0.1   | V     | Yes         | Solar input voltage
+# 4101    | R   | PV Input Current               | 0.1   | A     | Yes         | Solar input current
+# 4102    | R   | PV Input Power                 | 1.0   | W     | Yes         | Solar input power
+# 4103    | R   | Daily PV kWh                   | 0.1   | kWh   | Yes         | Daily solar energy input
+# 4104    | R   | PV Input Voltage (Min Today)   | 0.1   | V     | Yes         | Minimum PV voltage today
+# 4105    | R   | PV Input Voltage (Max Today)   | 0.01  | V     | Yes         | Maximum PV voltage today
+# 4106    | R   | PV Input Power (Max Today)     | 1.0   | W     | Yes         | Maximum PV power today
+# 4107    | R   | Yesterday's PV kWh             | 0.1   | kWh   | Yes         | Previous day's solar energy
+# 4108    | R   | Total PV kWh Lifetime          | 0.1   | kWh   | Yes         | Total lifetime solar energy
+# 4109    | R   | PV Input Current (Min Today)   | 0.1   | A     | Yes         | Minimum PV current today
+# 4110    | R   | PV Input Current (Max Today)   | 0.001 | A     | Yes         | Maximum PV current today
+# 4111    | R   | PV Input Power (Min Today)     | 1.0   | W     | Yes         | Minimum PV power today
+# 4112    | R   | Battery Voltage (Min Today)    | 0.1   | V     | Yes         | Minimum battery voltage today
+# 4113    | R   | Battery Voltage (Max Today)    | 0.1   | V     | Yes         | Maximum battery voltage today
+# 4114    | R   | Battery Voltage                | 0.1   | V     | Yes         | Real-time battery voltage
+# 4115    | R   | PV Voltage                     | 0.1   | V     | Yes         | Solar panel voltage
+# 4116    | R   | Charge Current                 | 0.1   | A     | Yes         | Current from controller
+# 4117    | R   | Daily kWh                      | 0.1   | kWh   | Yes         | Energy produced today
+# 4118    | R   | Power                          | 1.0   | W     | Yes         | Instantaneous power
+# 4119    | R   | Charge State                   | 1.0   | -     | Yes         | See state mapping below
+# 4120    | R   | Battery Current (Min Today)    | 0.1   | A     | Yes         | Minimum battery current today
+# 4121    | R   | Battery Current (Max Today)    | 0.1   | A     | Yes         | Maximum battery current today
+# 4122    | R   | Heat Sink Temperature          | 0.1   | °C    | Yes         | Controller heat sink temp
+# 4123    | R   | Battery Temperature (Sensor)   | 0.1   | °C    | Yes         | External battery temp sensor
+# 4124    | R   | Ambient Temperature            | 0.1   | °C    | Yes         | Ambient air temperature
+# 4125    | R   | RTS Temperature                | 0.01  | °C    | Yes         | Remote temperature sensor
+# 4126    | R   | Battery Voltage (Filtered)     | 0.1   | V     | Yes         | Filtered battery voltage
+# 4127    | R   | Battery SOC                    | 0.01  | %     | Yes         | Battery state of charge
+# 4128    | R   | Shunt Current                  | 0.1   | A     | Yes         | Current from battery shunt
+# 4129    | R   | Shunt Power                    | 1.0   | W     | Yes         | Power from battery shunt
+# 4130    | R   | Shunt SOC                      | 0.01  | %     | Yes         | SOC from shunt
+# 4131    | R   | Battery Temperature            | 0.1   | °C    | Yes         | Battery temperature sensor
+# 4132    | R   | FET Temperature                | 0.1   | °C    | Yes         | Internal FET temperature
+# 4133    | R   | PCB Temperature                | 0.1   | °C    | Yes         | Circuit board temperature
+# 4134    | R   | Battery Voltage (12V Scale)    | 0.1   | V     | No          | Battery voltage on 12V scale
+# 4135    | R   | Battery Voltage (24V Scale)    | 0.1   | V     | No          | Battery voltage on 24V scale
+# 4136    | R   | Battery Voltage (36V Scale)    | 0.1   | V     | No          | Battery voltage on 36V scale
+# 4137    | R   | Battery Voltage (48V Scale)    | 0.1   | V     | No          | Battery voltage on 48V scale
+# 4138    | R   | Battery Voltage (60V Scale)    | 0.1   | V     | No          | Battery voltage on 60V scale
+# 4139    | R   | Battery Voltage (150V Scale)   | 0.1   | V     | No          | Battery voltage on 150V scale
+# 4140    | R   | Charge Current (12V Scale)     | 0.1   | A     | No          | Charge current on 12V scale
+# 4141    | R   | Charge Current (24V Scale)     | 0.1   | A     | No          | Charge current on 24V scale
+# 4142    | R   | Charge Current (36V Scale)     | 0.1   | A     | No          | Charge current on 36V scale
+# 4143    | R   | Charge Current (48V Scale)     | 0.1   | A     | No          | Charge current on 48V scale
+# 4144    | R   | Charge Current (60V Scale)     | 0.1   | A     | No          | Charge current on 60V scale
+# 4145    | R   | Charge Current (150V Scale)    | 0.1   | A     | No          | Charge current on 150V scale
+# 4146    | R   | MPPT Efficiency                | 1.0   | %     | Yes         | MPPT conversion efficiency
+# 4147    | R   | Battery Voltage (Calibrated)   | 0.1   | V     | No          | Calibrated battery voltage
+# 4148    | R/W | Absorb Voltage Setpoint        | 0.1   | V     | Yes         | Absorb voltage setpoint
+# 4149    | R/W | Float Voltage Setpoint         | 0.1   | V     | Yes         | Float voltage setpoint
+# 4150    | R/W | Equalize Voltage Setpoint      | 0.1   | V     | Yes         | Equalize voltage setpoint
+# 4151    | R/W | Absorb Time Setpoint           | 1.0   | min   | Yes         | Absorb time limit
+# 4152    | R/W | Equalize Time Setpoint         | 1.0   | min   | Yes         | Equalize time limit
+# 4153    | R/W | Battery Type                   | 1.0   | -     | Yes         | Battery chemistry type
+# 4154    | R/W | Battery Capacity               | 1.0   | Ah    | Yes         | Battery capacity
+# 4155    | R/W | Temperature Compensation       | 0.1   | mV/°C | Yes         | Temperature compensation
+# 4156    | R/W | High Voltage Disconnect        | 0.1   | V     | No          | High voltage disconnect
+# 4157    | R/W | Low Voltage Disconnect         | 0.1   | V     | No          | Low voltage disconnect
+# 4158    | R/W | High Voltage Reconnect         | 0.1   | V     | No          | High voltage reconnect
+# 4159    | R/W | Low Voltage Reconnect          | 0.1   | V     | No          | Low voltage reconnect
+# 4160    | R/W | Grid Tie Mode                  | 1.0   | -     | No          | Grid tie enable/disable
+# 4161    | R/W | Sell Voltage Setpoint          | 0.1   | V     | No          | Grid sell voltage
+# 4162    | R/W | Sell Amps Setpoint             | 0.1   | A     | No          | Grid sell current limit
+# 4163    | R   | Grid Frequency                 | 0.1   | Hz    | No          | AC grid frequency
+# 4164    | R   | Grid Voltage                   | 0.1   | V     | No          | AC grid voltage
+# 4165    | R   | Grid Current                   | 0.1   | A     | No          | AC grid current
+# 4166    | R   | Grid Power                     | 1.0   | W     | No          | AC grid power
+# 4167    | R   | Grid Energy Today              | 0.1   | kWh   | No          | Grid energy today
+# 4168    | R   | Grid Energy Total              | 0.1   | kWh   | No          | Grid energy total
+# 4169    | R   | Inverter Efficiency            | 1.0   | %     | No          | Inverter efficiency
+# 4170    | R   | Inverter Temperature           | 0.1   | °C    | No          | Inverter temperature
+# 4171    | R   | AC Load Voltage                | 0.1   | V     | No          | AC load voltage
+# 4172    | R   | AC Load Current                | 0.1   | A     | No          | AC load current
+# 4173    | R   | AC Load Power                  | 1.0   | W     | No          | AC load power
+# 4174    | R   | AC Load Energy Today           | 0.1   | kWh   | No          | AC load energy today
+# 4175    | R   | AC Load Energy Total           | 0.1   | kWh   | No          | AC load energy total
+# 4176    | R/W | Low Battery Warning            | 0.1   | V     | No          | Low battery warning voltage
+# 4177    | R/W | Low Battery Shutoff            | 0.1   | V     | No          | Low battery shutoff voltage
+# 4178    | R/W | High Battery Warning           | 0.1   | V     | No          | High battery warning voltage
+# 4179    | R/W | High Battery Shutoff           | 0.1   | V     | No          | High battery shutoff voltage
+# 4180    | R/W | Grid Tie Voltage Offset        | 0.1   | V     | No          | Grid tie voltage offset
+# 4181    | R/W | Grid Tie Frequency Offset      | 0.1   | Hz    | No          | Grid tie frequency offset
+# 4182    | R   | Error Code                     | 1.0   | -     | Yes         | Current error code
+# 4183    | R   | Warning Code                   | 1.0   | -     | Yes         | Current warning code
+# 4184    | R   | Status Flags                   | 1.0   | -     | Yes         | Status bit flags
+# 4185    | R   | System Time                    | 1.0   | s     | Yes         | System uptime
+# 4186    | R   | Last Reset Time                | 1.0   | s     | Yes         | Time since last reset
+# 4187    | R   | Watchdog Counter               | 1.0   | -     | Yes         | Watchdog reset counter
+# 4188    | R   | Reset Reason                   | 1.0   | -     | Yes         | Last reset reason
+# 4189    | R   | Bootloader Version             | 1.0   | -     | Yes         | Bootloader version
+# 4190    | R   | Hardware Revision              | 1.0   | -     | Yes         | Hardware revision
+# 4191    | R   | Serial Number High             | 1.0   | -     | Yes         | Serial number high word
+# 4192    | R   | Serial Number Low              | 1.0   | -     | Yes         | Serial number low word
+# 4193    | R   | MAC Address High               | 1.0   | -     | Yes         | MAC address high word
+# 4194    | R   | MAC Address Low                | 1.0   | -     | Yes         | MAC address low word
+# 4195    | R   | IP Address                     | 1.0   | -     | Yes         | Current IP address
+# 4196    | R   | Subnet Mask                    | 1.0   | -     | Yes         | Current subnet mask
+# 4197    | R   | Gateway Address                | 1.0   | -     | Yes         | Current gateway address
+# 4198    | R   | DNS Server                     | 1.0   | -     | Yes         | Current DNS server
+# 4199    | R   | DHCP Enabled                   | 1.0   | -     | Yes         | DHCP enable status
+# 4200-4299 | R | Reserved                       | -     | -     | No          | Reserved for future use
+# 4300    | R   | Custom Data 1                  | 1.0   | -     | No          | Custom user data
+# 4301    | R   | Custom Data 2                  | 1.0   | -     | No          | Custom user data
+# 4302    | R   | Custom Data 3                  | 1.0   | -     | No          | Custom user data
+# 4303    | R   | Custom Data 4                  | 1.0   | -     | No          | Custom user data
+# 4304    | R   | Custom Data 5                  | 1.0   | -     | No          | Custom user data
+# 4305    | R   | Custom Data 6                  | 1.0   | -     | No          | Custom user data
+# 4306    | R   | Custom Data 7                  | 1.0   | -     | No          | Custom user data
+# 4307    | R   | Custom Data 8                  | 1.0   | -     | No          | Custom user data
+# 4308    | R   | Custom Data 9                  | 1.0   | -     | No          | Custom user data
+# 4309    | R   | Custom Data 10                 | 1.0   | -     | No          | Custom user data
+# 4310    | R   | Custom Data 11                 | 1.0   | -     | No          | Custom user data
+# 4311    | R   | Custom Data 12                 | 1.0   | -     | No          | Custom user data
+# 4312    | R   | Custom Data 13                 | 1.0   | -     | No          | Custom user data
+# 4313    | R   | Custom Data 14                 | 1.0   | -     | No          | Custom user data
+# 4314    | R   | Custom Data 15                 | 1.0   | -     | No          | Custom user data
+# 4315    | R   | Custom Data 16                 | 1.0   | -     | No          | Custom user data
+# 4316    | R   | Custom Data 17                 | 1.0   | -     | No          | Custom user data
+# 4317    | R   | Custom Data 18                 | 1.0   | -     | No          | Custom user data
+# 4318    | R   | Custom Data 19                 | 1.0   | -     | No          | Custom user data
+# 4319    | R   | Custom Data 20                 | 1.0   | -     | No          | Custom user data
+# 4320    | R   | Custom Data 21                 | 1.0   | -     | No          | Custom user data
+# 4321    | R   | Custom Data 22                 | 1.0   | -     | No          | Custom user data
+# 4322    | R   | Custom Data 23                 | 1.0   | -     | No          | Custom user data
+# 4323    | R   | Custom Data 24                 | 1.0   | -     | No          | Custom user data
+# 4324    | R   | Custom Data 25                 | 1.0   | -     | No          | Custom user data
+# 4325    | R   | Custom Data 26                 | 1.0   | -     | No          | Custom user data
+# 4326    | R   | Custom Data 27                 | 1.0   | -     | No          | Custom user data
+# 4327    | R   | Custom Data 28                 | 1.0   | -     | No          | Custom user data
+# 4328    | R   | Custom Data 29                 | 1.0   | -     | No          | Custom user data
+# 4329    | R   | Custom Data 30                 | 1.0   | -     | No          | Custom user data
+# 4330    | R   | Custom Data 31                 | 1.0   | -     | No          | Custom user data
+# 4331    | R   | Custom Data 32                 | 1.0   | -     | No          | Custom user data
+# 4332    | R   | Custom Data 33                 | 1.0   | -     | No          | Custom user data
+# 4333    | R   | Custom Data 34                 | 1.0   | -     | No          | Custom user data
+# 4334    | R   | Custom Data 35                 | 1.0   | -     | No          | Custom user data
+# 4335    | R   | Custom Data 36                 | 1.0   | -     | No          | Custom user data
+# 4336    | R   | Custom Data 37                 | 1.0   | -     | No          | Custom user data
+# 4337    | R   | Custom Data 38                 | 1.0   | -     | No          | Custom user data
+# 4338    | R   | Custom Data 39                 | 1.0   | -     | No          | Custom user data
+# 4339    | R   | Custom Data 40                 | 1.0   | -     | No          | Custom user data
+# 4340    | R   | Custom Data 41                 | 1.0   | -     | No          | Custom user data
+# 4341    | R   | Custom Data 42                 | 1.0   | -     | No          | Custom user data
+# 4342    | R   | Custom Data 43                 | 1.0   | -     | No          | Custom user data
+# 4343    | R   | Custom Data 44                 | 1.0   | -     | No          | Custom user data
+# 4344    | R   | Custom Data 45                 | 1.0   | -     | No          | Custom user data
+# 4345    | R   | Custom Data 46                 | 1.0   | -     | No          | Custom user data
+# 4346    | R   | Custom Data 47                 | 1.0   | -     | No          | Custom user data
+# 4347    | R   | Custom Data 48                 | 1.0   | -     | No          | Custom user data
+# 4348    | R   | Custom Data 49                 | 1.0   | -     | No          | Custom user data
+# 4349    | R   | Custom Data 50                 | 1.0   | -     | No          | Custom user data
+# 4350    | R   | Custom Data 51                 | 1.0   | -     | No          | Custom user data
+# 4351    | R   | Custom Data 52                 | 1.0   | -     | No          | Custom user data
+# 4352    | R   | Custom Data 53                 | 1.0   | -     | No          | Custom user data
+# 4353    | R   | Custom Data 54                 | 1.0   | -     | No          | Custom user data
+# 4354    | R   | Custom Data 55                 | 1.0   | -     | No          | Custom user data
+# 4355    | R   | Custom Data 56                 | 1.0   | -     | No          | Custom user data
+# 4356    | R   | Custom Data 57                 | 1.0   | -     | No          | Custom user data
+# 4357    | R   | Custom Data 58                 | 1.0   | -     | No          | Custom user data
+# 4358    | R   | Custom Data 59                 | 1.0   | -     | No          | Custom user data
+# 4359    | R   | Custom Data 60                 | 1.0   | -     | No          | Custom user data
+# 4360    | R   | Custom Data 61                 | 1.0   | -     | No          | Custom user data
+# 4361    | R   | Custom Data 62                 | 1.0   | -     | No          | Custom user data
+# 4362    | R   | Custom Data 63                 | 1.0   | -     | No          | Custom user data
+# 4363    | R   | Custom Data 64                 | 1.0   | -     | No          | Custom user data
+# 4364    | R   | Custom Data 65                 | 1.0   | -     | No          | Custom user data
+# 4365    | R   | Custom Data 66                 | 1.0   | -     | No          | Custom user data
+# 4366    | R   | Custom Data 67                 | 1.0   | -     | No          | Custom user data
+# 4367    | R   | Custom Data 68                 | 1.0   | -     | No          | Custom user data
+# 4368    | R   | Custom Data 69                 | 1.0   | -     | No          | Custom user data
+# 4369    | R   | Custom Data 70                 | 1.0   | -     | No          | Custom user data
+# 4370    | R   | Battery Current (Whizbang Jr)  | 0.1   | A     | Yes         | Battery current (signed)
+# 4371-4999 | R | Reserved/Custom                | -     | -     | No          | Reserved or custom use
+#
+# CHARGE STATE VALUES (register 4119):
+# 0=Resting, 1=Night, 3=Absorb, 4=Bulk MPPT, 5=Float, 6=Float MPPT, 7=Equalize,
+# 18=Hyper VOC, 25=EQ MPPT, others=Other
+#
+# BLOCKS CONFIGURATION:
+# - Block 1: 4100-4133 (34 regs) - Core metrics & PV stats, 5s updates
+# - Block 2: 4148-4180 (33 regs) - Setpoints & configuration, 30s updates
+# - Block 3: 4370 (1 reg) - Special current sensor, 5s updates
+# =============================================================================
+
+substitutions:
+  device_name: "charge"
+  friendly_name: "charge"
+  this_board: nodemcu-32s
+  this_framework_type: esp-idf
+  this_host: charge.local
+  classic_name: "Classic 150"
+  classic_host: "192.168.102.139"
+  howoften: 60s
+
+external_components:
+  - source: github://kevinbaluha/esphome_modbus_tcp_master@V1_5
+    refresh: 0s
+    components: [ modbus_tcp_manager ]
+
+<<: !include include/std32_header_debug.yaml
+<<: !include include/esp32_i2c2526.yaml
+
+esp32_ble_tracker:
+  scan_parameters:
+    interval: 1300ms
+    window: 1299ms
+    active: true
+
+time:
+  - platform: homeassistant
+    id: ha_time
+
+modbus_tcp_manager:
+  id: classic_modbus
+  host: ${classic_host}
+  port: 502
+  rate_limit_interval: 50ms
+  connected_check_interval: 5s    # Check every 5s when connected
+  disconnected_check_interval: 1s  # Check every 1s when disconnected
+  blocks:
+    # Core metrics & PV stats - frequently accessed values (battery, PV, power, temps, daily stats)
+    - start_address: 4100
+      count: 34
+      update_interval: 10s
+    # Setpoints and configuration - less frequently accessed
+    - start_address: 4148
+      count: 33
+      update_interval: 60s
+    # Special current sensor - frequently accessed
+    - start_address: 4370
+      count: 1
+      update_interval: 10s
+
+binary_sensor:
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Connected"
+    device_class: connectivity
+    entity_category: diagnostic
+
+sensor:
+  # ====================== CLASSIC 150 – FINAL & PERFECT ======================
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Unit ID"
+    register_address: 4000
+    icon: mdi:identifier
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Firmware Version"
+    register_address: 4001
+    icon: mdi:chip
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Product Model"
+    register_address: 4002
+    icon: mdi:package-variant
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Unit Serial Number"
+    register_address: 4003
+    icon: mdi:barcode
+    scale: 1.0
+    update_interval: ${howoften}
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Battery Voltage (Max Today)"
+    register_address: 4113
+    unit_of_measurement: V
+    device_class: voltage
+    accuracy_decimals: 2
+    scale: 0.1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Battery Voltage (Min Today)"
+    register_address: 4112
+    unit_of_measurement: V
+    device_class: voltage
+    accuracy_decimals: 2
+    scale: 0.1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} PV Input Voltage"
+    register_address: 4100
+    unit_of_measurement: V
+    device_class: voltage
+    accuracy_decimals: 3
+    scale: 0.1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} PV Input Current"
+    register_address: 4101
+    unit_of_measurement: A
+    device_class: current
+    accuracy_decimals: 2
+    scale: 0.1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} PV Input Power"
+    register_address: 4102
+    unit_of_measurement: W
+    device_class: power
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Daily PV kWh"
+    register_address: 4103
+    unit_of_measurement: kWh
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+    scale: 0.1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} PV Input Voltage (Min Today)"
+    register_address: 4104
+    unit_of_measurement: V
+    device_class: voltage
+    accuracy_decimals: 2
+    scale: 0.1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} PV Input Voltage (Max Today)"
+    register_address: 4105
+    unit_of_measurement: V
+    device_class: voltage
+    accuracy_decimals: 2
+    scale: 0.01
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} PV Input Power (Max Today)"
+    register_address: 4106
+    unit_of_measurement: W
+    device_class: power
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Yesterday's PV kWh"
+    register_address: 4107
+    unit_of_measurement: kWh
+    device_class: energy
+    accuracy_decimals: 2
+    scale: 0.1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Total PV kWh Lifetime"
+    register_address: 4108
+    unit_of_measurement: kWh
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+    scale: 0.1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} PV Input Current (Min Today)"
+    register_address: 4109
+    unit_of_measurement: A
+    device_class: current
+    accuracy_decimals: 2
+    scale: 0.1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} PV Input Current (Max Today)"
+    register_address: 4110
+    unit_of_measurement: A
+    device_class: current
+    accuracy_decimals: 2
+    scale: 0.001
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} PV Input Power (Min Today)"
+    register_address: 4111
+    unit_of_measurement: W
+    device_class: power
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    id: classic_battery_voltage
+    name: "${classic_name} Battery Voltage"
+    register_address: 4114
+    unit_of_measurement: V
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 3
+    scale: 0.1
+    update_interval: 30s
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} PV Voltage"
+    register_address: 4115
+    unit_of_measurement: V
+    device_class: voltage
+    accuracy_decimals: 3
+    scale: 0.1
+    update_interval: 30s
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Charge Current"
+    register_address: 4116
+    unit_of_measurement: A
+    device_class: current
+    accuracy_decimals: 2
+    scale: 0.1
+    update_interval: 30s
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Power"
+    register_address: 4118
+    unit_of_measurement: W
+    device_class: power
+    update_interval: 30s
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Daily kWh"
+    register_address: 4117
+    unit_of_measurement: kWh
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 2
+    scale: 0.1
+    update_interval: ${howoften}
+
+  # ====================== ADDITIONAL MONITORING SENSORS ======================
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Battery Current (Min Today)"
+    register_address: 4120
+    unit_of_measurement: A
+    device_class: current
+    accuracy_decimals: 2
+    scale: 0.1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Battery Current (Max Today)"
+    register_address: 4121
+    unit_of_measurement: A
+    device_class: current
+    accuracy_decimals: 2
+    scale: 0.1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Heat Sink Temperature"
+    register_address: 4122
+    unit_of_measurement: °C
+    device_class: temperature
+    scale: 0.1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Battery Temperature (Sensor)"
+    register_address: 4123
+    unit_of_measurement: °C
+    device_class: temperature
+    scale: 0.1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Ambient Temperature"
+    register_address: 4124
+    unit_of_measurement: °C
+    device_class: temperature
+    scale: 0.1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} RTS Temperature"
+    register_address: 4125
+    unit_of_measurement: °C
+    device_class: temperature
+    scale: 0.01
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Battery Voltage (Filtered)"
+    register_address: 4126
+    unit_of_measurement: V
+    device_class: voltage
+    accuracy_decimals: 2
+    scale: 0.1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Battery SOC"
+    register_address: 4127
+    unit_of_measurement: "%"
+    device_class: battery
+    scale: 0.01
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Shunt Current"
+    register_address: 4128
+    unit_of_measurement: A
+    device_class: current
+    accuracy_decimals: 2
+    scale: 0.1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Shunt Power"
+    register_address: 4129
+    unit_of_measurement: W
+    device_class: power
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Shunt SOC"
+    register_address: 4130
+    unit_of_measurement: "%"
+    device_class: battery
+    scale: 0.01
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Battery Temperature"
+    register_address: 4131
+    unit_of_measurement: °C
+    device_class: temperature
+    scale: 0.1
+    update_interval: 30s
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} FET Temperature"
+    register_address: 4132
+    unit_of_measurement: °C
+    device_class: temperature
+    scale: 0.1
+    update_interval: 30s
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} PCB Temperature"
+    register_address: 4133
+    unit_of_measurement: °C
+    device_class: temperature
+    scale: 0.1
+    update_interval: 30s
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} MPPT Efficiency"
+    register_address: 4146
+    unit_of_measurement: "%"
+    icon: mdi:solar-power
+    scale: 1.0
+    update_interval: ${howoften}
+
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Battery Current (Whizbang Jr)"
+    register_address: 4370
+    unit_of_measurement: A
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 1
+    scale: 0.1
+    update_interval: 30s
+
+  # Setpoints read-back
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    id: classic_absorb_voltage_value
+    name: "${classic_name} Absorb Voltage Value"
+    register_address: 4148
+    unit_of_measurement: V
+    scale: 0.1
+    accuracy_decimals: 1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    id: classic_float_voltage_value
+    name: "${classic_name} Float Voltage Value"
+    register_address: 4149
+    unit_of_measurement: V
+    scale: 0.1
+    accuracy_decimals: 1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    id: classic_equalize_voltage_value
+    name: "${classic_name} Equalize Voltage Value"
+    register_address: 4150
+    unit_of_measurement: V
+    scale: 0.1
+    accuracy_decimals: 1
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    id: c_charge_state_raw
+    register_address: 4119
+    entity_category: diagnostic
+    update_interval: 30s
+
+  # ====================== CONTROL SETPOINTS (READ VALUES) ======================
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    id: classic_absorb_time_value
+    name: "${classic_name} Absorb Time Value"
+    register_address: 4151
+    unit_of_measurement: min
+    entity_category: diagnostic
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    id: classic_equalize_time_value
+    name: "${classic_name} Equalize Time Value"
+    register_address: 4152
+    unit_of_measurement: min
+    entity_category: diagnostic
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    id: classic_battery_type_value
+    name: "${classic_name} Battery Type Value"
+    register_address: 4153
+    entity_category: diagnostic
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    id: classic_battery_capacity_value
+    name: "${classic_name} Battery Capacity Value"
+    register_address: 4154
+    unit_of_measurement: Ah
+    entity_category: diagnostic
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    id: classic_temp_comp_value
+    name: "${classic_name} Temperature Compensation Value"
+    register_address: 4155
+    unit_of_measurement: mV/°C
+    entity_category: diagnostic
+    scale: 0.1
+    accuracy_decimals: 1
+    update_interval: ${howoften}
+
+  # ====================== CONNECTION DIAGNOSTICS ======================
+  - platform: template
+    name: "${classic_name} Seconds Since Last Poll"
+    unit_of_measurement: s
+    device_class: duration
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: |-
+      static uint32_t last_ms = 0;
+      if (!isnan(id(classic_battery_voltage).state)) {
+        last_ms = millis();
+      }
+      return (millis() - last_ms) / 1000.0;
+
+  # ====================== SYSTEM DIAGNOSTICS ======================
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Error Code"
+    register_address: 4182
+    icon: mdi:alert-circle
+    entity_category: diagnostic
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Warning Code"
+    register_address: 4183
+    icon: mdi:alert
+    entity_category: diagnostic
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Status Flags"
+    register_address: 4184
+    icon: mdi:flag
+    entity_category: diagnostic
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} System Time"
+    register_address: 4185
+    unit_of_measurement: s
+    device_class: duration
+    entity_category: diagnostic
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Last Reset Time"
+    register_address: 4186
+    unit_of_measurement: s
+    device_class: duration
+    entity_category: diagnostic
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Watchdog Counter"
+    register_address: 4187
+    icon: mdi:watch
+    entity_category: diagnostic
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Reset Reason"
+    register_address: 4188
+    icon: mdi:restart
+    entity_category: diagnostic
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Bootloader Version"
+    register_address: 4189
+    icon: mdi:chip
+    entity_category: diagnostic
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Hardware Revision"
+    register_address: 4190
+    icon: mdi:memory
+    entity_category: diagnostic
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Serial Number High"
+    register_address: 4191
+    icon: mdi:barcode
+    entity_category: diagnostic
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Serial Number Low"
+    register_address: 4192
+    icon: mdi:barcode
+    entity_category: diagnostic
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} MAC Address High"
+    register_address: 4193
+    icon: mdi:network
+    entity_category: diagnostic
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} MAC Address Low"
+    register_address: 4194
+    icon: mdi:network
+    entity_category: diagnostic
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} IP Address"
+    register_address: 4195
+    icon: mdi:ip
+    entity_category: diagnostic
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Subnet Mask"
+    register_address: 4196
+    icon: mdi:ip-network
+    entity_category: diagnostic
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} Gateway Address"
+    register_address: 4197
+    icon: mdi:router-network
+    entity_category: diagnostic
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} DNS Server"
+    register_address: 4198
+    icon: mdi:dns
+    entity_category: diagnostic
+    scale: 1.0
+    update_interval: ${howoften}
+
+  - platform: modbus_tcp_manager
+    modbus_tcp_id: classic_modbus
+    name: "${classic_name} DHCP Enabled"
+    register_address: 4199
+    icon: mdi:ip-network-outline
+    entity_category: diagnostic
+    scale: 1.0
+    update_interval: ${howoften}
+
+select:
+  - platform: template
+    name: "${classic_name} Absorb Voltage (Set)"
+    icon: mdi:battery-charging-medium
+    update_interval: ${howoften}
+    options:
+      - "22.0"
+      - "22.1"
+      - "22.2"
+      - "22.3"
+      - "22.4"
+      - "22.5"
+      - "22.6"
+      - "22.7"
+      - "22.8"
+      - "22.9"
+      - "23.0"
+      - "23.1"
+      - "23.2"
+      - "23.3"
+      - "23.4"
+      - "23.5"
+      - "23.6"
+      - "23.7"
+      - "23.8"
+      - "23.9"
+      - "24.0"
+      - "24.1"
+      - "24.2"
+      - "24.3"
+      - "24.4"
+      - "24.5"
+      - "24.6"
+      - "24.7"
+      - "24.8"
+      - "24.9"
+      - "25.0"
+      - "25.1"
+      - "25.2"
+      - "25.3"
+      - "25.4"
+      - "25.5"
+      - "25.6"
+      - "25.7"
+      - "25.8"
+      - "25.9"
+      - "26.0"
+      - "26.1"
+      - "26.2"
+      - "26.3"
+      - "26.4"
+      - "26.5"
+      - "26.6"
+      - "26.7"
+      - "26.8"
+      - "26.9"
+      - "27.0"
+      - "27.1"
+      - "27.2"
+      - "27.3"
+      - "27.4"
+      - "27.5"
+      - "27.6"
+      - "27.7"
+      - "27.8"
+      - "27.9"
+      - "28.0"
+      - "28.1"
+      - "28.2"
+      - "28.3"
+      - "28.4"
+      - "28.5"
+      - "28.6"
+      - "28.7"
+      - "28.8"
+      - "28.9"
+      - "29.0"
+      - "29.1"
+      - "29.2"
+      - "29.3"
+      - "29.4"
+      - "29.5"
+      - "29.6"
+      - "29.7"
+      - "29.8"
+      - "29.9"
+      - "30.0"
+      - "30.1"
+      - "30.2"
+      - "30.3"
+      - "30.4"
+      - "30.5"
+      - "30.6"
+      - "30.7"
+      - "30.8"
+      - "30.9"
+      - "31.0"
+      - "31.1"
+      - "31.2"
+      - "31.3"
+      - "31.4"
+      - "31.5"
+      - "31.6"
+      - "31.7"
+      - "31.8"
+      - "31.9"
+      - "32.0"
+    lambda: |-
+      if (isnan(id(classic_absorb_voltage_value).state)) {
+        return {};
+      } else {
+        char buf[10];
+        sprintf(buf, "%.1f", id(classic_absorb_voltage_value).state);
+        return std::string(buf);
+      }
+    set_action:
+      - lambda: |-
+          float value = atof(x.c_str());
+          id(classic_modbus).write_register(4148, static_cast<uint16_t>(round(value * 10.0)));
+
+  - platform: template
+    name: "${classic_name} Float Voltage (Set)"
+    icon: mdi:battery-charging
+    update_interval: ${howoften}
+    options:
+      - "22.0"
+      - "22.1"
+      - "22.2"
+      - "22.3"
+      - "22.4"
+      - "22.5"
+      - "22.6"
+      - "22.7"
+      - "22.8"
+      - "22.9"
+      - "23.0"
+      - "23.1"
+      - "23.2"
+      - "23.3"
+      - "23.4"
+      - "23.5"
+      - "23.6"
+      - "23.7"
+      - "23.8"
+      - "23.9"
+      - "24.0"
+      - "24.1"
+      - "24.2"
+      - "24.3"
+      - "24.4"
+      - "24.5"
+      - "24.6"
+      - "24.7"
+      - "24.8"
+      - "24.9"
+      - "25.0"
+      - "25.1"
+      - "25.2"
+      - "25.3"
+      - "25.4"
+      - "25.5"
+      - "25.6"
+      - "25.7"
+      - "25.8"
+      - "25.9"
+      - "26.0"
+      - "26.1"
+      - "26.2"
+      - "26.3"
+      - "26.4"
+      - "26.5"
+      - "26.6"
+      - "26.7"
+      - "26.8"
+      - "26.9"
+      - "27.0"
+      - "27.1"
+      - "27.2"
+      - "27.3"
+      - "27.4"
+      - "27.5"
+      - "27.6"
+      - "27.7"
+      - "27.8"
+      - "27.9"
+      - "28.0"
+      - "28.1"
+      - "28.2"
+      - "28.3"
+      - "28.4"
+      - "28.5"
+      - "28.6"
+      - "28.7"
+      - "28.8"
+      - "28.9"
+      - "29.0"
+      - "29.1"
+      - "29.2"
+      - "29.3"
+      - "29.4"
+      - "29.5"
+      - "29.6"
+      - "29.7"
+      - "29.8"
+      - "29.9"
+      - "30.0"
+      - "30.1"
+      - "30.2"
+      - "30.3"
+      - "30.4"
+      - "30.5"
+      - "30.6"
+      - "30.7"
+      - "30.8"
+      - "30.9"
+      - "31.0"
+      - "31.1"
+      - "31.2"
+      - "31.3"
+      - "31.4"
+      - "31.5"
+      - "31.6"
+      - "31.7"
+      - "31.8"
+      - "31.9"
+      - "32.0"
+    lambda: |-
+      if (isnan(id(classic_float_voltage_value).state)) {
+        return {};
+      } else {
+        char buf[10];
+        sprintf(buf, "%.1f", id(classic_float_voltage_value).state);
+        return std::string(buf);
+      }
+    set_action:
+      - lambda: |-
+          float value = atof(x.c_str());
+          id(classic_modbus).write_register(4149, static_cast<uint16_t>(round(value * 10.0)));
+
+  - platform: template
+    name: "${classic_name} Equalize Voltage (Set)"
+    icon: mdi:battery-charging-high
+    update_interval: ${howoften}
+    options:
+      - "22.0"
+      - "22.1"
+      - "22.2"
+      - "22.3"
+      - "22.4"
+      - "22.5"
+      - "22.6"
+      - "22.7"
+      - "22.8"
+      - "22.9"
+      - "23.0"
+      - "23.1"
+      - "23.2"
+      - "23.3"
+      - "23.4"
+      - "23.5"
+      - "23.6"
+      - "23.7"
+      - "23.8"
+      - "23.9"
+      - "24.0"
+      - "24.1"
+      - "24.2"
+      - "24.3"
+      - "24.4"
+      - "24.5"
+      - "24.6"
+      - "24.7"
+      - "24.8"
+      - "24.9"
+      - "25.0"
+      - "25.1"
+      - "25.2"
+      - "25.3"
+      - "25.4"
+      - "25.5"
+      - "25.6"
+      - "25.7"
+      - "25.8"
+      - "25.9"
+      - "26.0"
+      - "26.1"
+      - "26.2"
+      - "26.3"
+      - "26.4"
+      - "26.5"
+      - "26.6"
+      - "26.7"
+      - "26.8"
+      - "26.9"
+      - "27.0"
+      - "27.1"
+      - "27.2"
+      - "27.3"
+      - "27.4"
+      - "27.5"
+      - "27.6"
+      - "27.7"
+      - "27.8"
+      - "27.9"
+      - "28.0"
+      - "28.1"
+      - "28.2"
+      - "28.3"
+      - "28.4"
+      - "28.5"
+      - "28.6"
+      - "28.7"
+      - "28.8"
+      - "28.9"
+      - "29.0"
+      - "29.1"
+      - "29.2"
+      - "29.3"
+      - "29.4"
+      - "29.5"
+      - "29.6"
+      - "29.7"
+      - "29.8"
+      - "29.9"
+      - "30.0"
+      - "30.1"
+      - "30.2"
+      - "30.3"
+      - "30.4"
+      - "30.5"
+      - "30.6"
+      - "30.7"
+      - "30.8"
+      - "30.9"
+      - "31.0"
+      - "31.1"
+      - "31.2"
+      - "31.3"
+      - "31.4"
+      - "31.5"
+      - "31.6"
+      - "31.7"
+      - "31.8"
+      - "31.9"
+      - "32.0"
+    lambda: |-
+      if (isnan(id(classic_equalize_voltage_value).state)) {
+        return {};
+      } else {
+        char buf[10];
+        sprintf(buf, "%.1f", id(classic_equalize_voltage_value).state);
+        return std::string(buf);
+      }
+    set_action:
+      - lambda: |-
+          float value = atof(x.c_str());
+          id(classic_modbus).write_register(4150, static_cast<uint16_t>(round(value * 10.0)));
+
+
+
+number:
+  - platform: template
+    name: "${classic_name} Absorb Time (Set)"
+    unit_of_measurement: min
+    min_value: 0
+    max_value: 600
+    step: 1
+    icon: mdi:timer
+    update_interval: ${howoften}
+    lambda: |-
+      if (isnan(id(classic_absorb_time_value).state)) {
+        return {};
+      } else {
+        return id(classic_absorb_time_value).state;
+      }
+    set_action:
+      - lambda: |-
+          id(classic_modbus).write_register(4151, static_cast<uint16_t>(x));
+
+  - platform: template
+    name: "${classic_name} Equalize Time (Set)"
+    unit_of_measurement: min
+    min_value: 0
+    max_value: 600
+    step: 1
+    icon: mdi:timer
+    update_interval: ${howoften}
+    lambda: |-
+      if (isnan(id(classic_equalize_time_value).state)) {
+        return {};
+      } else {
+        return id(classic_equalize_time_value).state;
+      }
+    set_action:
+      - lambda: |-
+          id(classic_modbus).write_register(4152, static_cast<uint16_t>(x));
+
+  - platform: template
+    name: "${classic_name} Battery Type (Set)"
+    min_value: 0
+    max_value: 10
+    step: 1
+    icon: mdi:battery
+    update_interval: ${howoften}
+    lambda: |-
+      if (isnan(id(classic_battery_type_value).state)) {
+        return {};
+      } else {
+        return id(classic_battery_type_value).state;
+      }
+    set_action:
+      - lambda: |-
+          id(classic_modbus).write_register(4153, static_cast<uint16_t>(x));
+
+  - platform: template
+    name: "${classic_name} Battery Capacity (Set)"
+    unit_of_measurement: Ah
+    min_value: 10
+    max_value: 10000
+    step: 10
+    icon: mdi:battery-high
+    update_interval: ${howoften}
+    lambda: |-
+      if (isnan(id(classic_battery_capacity_value).state)) {
+        return {};
+      } else {
+        return id(classic_battery_capacity_value).state;
+      }
+    set_action:
+      - lambda: |-
+          id(classic_modbus).write_register(4154, static_cast<uint16_t>(x));
+
+  - platform: template
+    name: "${classic_name} Temperature Compensation (Set)"
+    unit_of_measurement: mV/°C
+    min_value: -10.0
+    max_value: 10.0
+    step: 0.1
+    icon: mdi:thermometer
+    update_interval: ${howoften}
+    lambda: |-
+      if (isnan(id(classic_temp_comp_value).state)) {
+        return {};
+      } else {
+        return id(classic_temp_comp_value).state;
+      }
+    set_action:
+      - lambda: |-
+          id(classic_modbus).write_register(4155, static_cast<uint16_t>(round(x * 10.0)));
+
+switch:
+    
+text_sensor:
+  - platform: template
+    name: "${classic_name} Last Successful Poll"
+    device_class: timestamp
+    entity_category: diagnostic
+    update_interval: 20s
+    lambda: |-
+      static ESPTime last = {};
+      if (!isnan(id(classic_battery_voltage).state)) {
+        last = id(ha_time).utcnow();
+      }
+      if (last.is_valid()) {
+        char buf[32];
+        last.strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S+00:00");
+        return std::string(buf);
+      }
+      return {};
+
+  - platform: template
+    name: "${classic_name} Charge State"
+    lambda: |-
+      uint16_t s = id(c_charge_state_raw).state;
+      const char* states[] = {"Resting","Night","","Absorb","Bulk MPPT","Float","Float MPPT","Equalize","","","","","","","","","","","Hyper VOC","","","","","","","","","","EQ MPPT"};
+      if (s < 29) return std::string(states[s]);
+      return std::string("Other (") + std::to_string(s) + ")";
+    update_interval: 30s
+    
