@@ -101,6 +101,21 @@ public:
     uint32_t get_rate_limit_interval() const {
         return rate_limit_interval_ms_;
     }
+
+    // Configure write confirmation delay (ms) - small default for quick confirmation after writes
+    void set_write_confirmation_delay(uint32_t ms) {
+        write_confirmation_delay_ms_ = ms;
+    }
+
+    // Configure how many additional retry attempts to perform for write verification
+    void set_write_confirmation_retries(uint8_t retries) {
+        write_confirmation_retries_ = retries;
+    }
+
+    // Configure delay between verification retries (ms)
+    void set_write_confirmation_retry_delay(uint32_t ms) {
+        write_confirmation_retry_delay_ms_ = ms;
+    }
     
     void add_safe_mode_register(uint16_t reg, int16_t value) {
         safe_mode_registers_.push_back({reg, value});
@@ -298,7 +313,7 @@ public:
         return response;
     }
 
-    // Write single register
+    // Write single register with cache invalidation and fast read-back verification
     bool write_register(uint16_t address, int16_t value) {
         ESP_LOGD(TAG, "Writing value %d to register %d", value, address);
         
@@ -319,16 +334,63 @@ public:
         ::close(sock);
         is_connected_ = success;
         
-        if (success) {
-            ESP_LOGD(TAG, "Successfully wrote value %d to register %d", value, address);
-        } else {
+        if (!success) {
             ESP_LOGW(TAG, "Failed to write to register %d", address);
+            return false;
         }
-        
-        return success;
+
+        ESP_LOGD(TAG, "Successfully wrote value %d to register %d, verifying...", value, address);
+
+        // Initial delay to allow remote device to apply the write
+        if (write_confirmation_delay_ms_ > 0) delay(write_confirmation_delay_ms_);
+
+        uint8_t attempts = static_cast<uint8_t>(write_confirmation_retries_ + 1);
+        for (uint8_t attempt = 0; attempt < attempts; ++attempt) {
+            ModbusResponse resp = read_registers(address, 1, ModbusFunction::READ_HOLDING_REGISTERS);
+            if (resp.success && resp.data.size() == 1) {
+                uint16_t read_value = resp.data[0];
+                if (read_value == static_cast<uint16_t>(value)) {
+                    // Update caches with the freshly read value
+                    bool updated = false;
+                    for (auto &block : blocks_) {
+                        if (address >= block.start_address && address < block.start_address + block.count) {
+                            uint16_t idx = address - block.start_address;
+                            if (idx < block.cache.size()) {
+                                block.cache[idx] = read_value;
+                            } else if (block.cache.size() != block.count) {
+                                block.cache.resize(block.count);
+                                block.cache[idx] = read_value;
+                            }
+                            block.cache_valid = true;
+                            block.last_update_ms = millis();
+                            updated = true;
+                            break;
+                        }
+                    }
+                    if (!updated) {
+                        single_cache_[address] = read_value;
+                    }
+
+                    ESP_LOGD(TAG, "Write verified on attempt %d: register %d == %d", attempt + 1, address, read_value);
+                    return true;
+                } else {
+                    ESP_LOGW(TAG, "Write mismatch on attempt %d: wrote %d but read back %d at register %d", attempt + 1, value, read_value, address);
+                }
+            } else {
+                ESP_LOGW(TAG, "Verification read failed on attempt %d for register %d: %s", attempt + 1, address, resp.error_message.c_str());
+            }
+
+            // If more attempts remain, wait before retrying
+            if (attempt + 1 < attempts && write_confirmation_retry_delay_ms_ > 0) {
+                delay(write_confirmation_retry_delay_ms_);
+            }
+        }
+
+        ESP_LOGW(TAG, "Write verification failed after %d attempts for register %d", attempts, address);
+        return false;
     }
 
-    // Write multiple registers
+    // Write multiple registers with cache invalidation and read-back verification
     bool write_registers(uint16_t start_address, const std::vector<int16_t>& values) {
         ESP_LOGD(TAG, "Writing %d values starting at register %d", values.size(), start_address);
         
@@ -354,13 +416,71 @@ public:
         ::close(sock);
         is_connected_ = success;
         
-        if (success) {
-            ESP_LOGD(TAG, "Successfully wrote %d values starting at register %d", values.size(), start_address);
-        } else {
+        if (!success) {
             ESP_LOGW(TAG, "Failed to write multiple registers starting at %d", start_address);
+            return false;
         }
-        
-        return success;
+
+        ESP_LOGD(TAG, "Successfully wrote %d values starting at %d, verifying...", values.size(), start_address);
+
+        // Initial delay to allow remote device to apply the writes
+        if (write_confirmation_delay_ms_ > 0) delay(write_confirmation_delay_ms_);
+
+        uint8_t attempts = static_cast<uint8_t>(write_confirmation_retries_ + 1);
+        for (uint8_t attempt = 0; attempt < attempts; ++attempt) {
+            ModbusResponse resp = read_registers(start_address, values.size(), ModbusFunction::READ_HOLDING_REGISTERS);
+            if (resp.success && resp.data.size() == values.size()) {
+                bool all_match = true;
+                for (size_t i = 0; i < values.size(); ++i) {
+                    if (resp.data[i] != static_cast<uint16_t>(values[i])) {
+                        ESP_LOGW(TAG, "Write mismatch on attempt %d at register %d: wrote %d but read %d", attempt + 1, start_address + i, values[i], resp.data[i]);
+                        all_match = false;
+                    }
+                }
+
+                if (all_match) {
+                    // All values match: update caches from read-back data
+                    for (size_t i = 0; i < values.size(); ++i) {
+                        uint16_t addr = start_address + i;
+                        uint16_t read_value = resp.data[i];
+
+                        bool updated = false;
+                        for (auto &block : blocks_) {
+                            if (addr >= block.start_address && addr < block.start_address + block.count) {
+                                uint16_t idx = addr - block.start_address;
+                                if (idx < block.cache.size()) {
+                                    block.cache[idx] = read_value;
+                                } else if (block.cache.size() != block.count) {
+                                    block.cache.resize(block.count);
+                                    block.cache[idx] = read_value;
+                                }
+                                block.cache_valid = true;
+                                block.last_update_ms = millis();
+                                updated = true;
+                                break;
+                            }
+                        }
+                        if (!updated) {
+                            single_cache_[addr] = read_value;
+                        }
+                    }
+
+                    ESP_LOGD(TAG, "Write verified on attempt %d for range %d..%d", attempt + 1, start_address, start_address + values.size() - 1);
+                    return true;
+                } else {
+                    ESP_LOGW(TAG, "Not all values matched on attempt %d for range starting at %d", attempt + 1, start_address);
+                }
+            } else {
+                ESP_LOGW(TAG, "Verification read failed on attempt %d for registers starting at %d: %s", attempt + 1, start_address, resp.error_message.c_str());
+            }
+
+            if (attempt + 1 < attempts && write_confirmation_retry_delay_ms_ > 0) {
+                delay(write_confirmation_retry_delay_ms_);
+            }
+        }
+
+        ESP_LOGW(TAG, "Write verification failed after %d attempts for registers starting at %d", attempts, start_address);
+        return false;
     }
 
 private:
@@ -372,6 +492,12 @@ private:
     uint32_t connected_check_interval_ms_ = 5000;
     uint32_t disconnected_check_interval_ms_ = 1000;
     uint32_t rate_limit_interval_ms_ = 200;
+    // Small delay (ms) to wait before verifying a write via read-back (default 50ms)
+    uint32_t write_confirmation_delay_ms_ = 50;
+    // Number of additional verification retries (default 1 => total attempts = retries + 1)
+    uint8_t write_confirmation_retries_ = 1;
+    // Delay between verification retries (ms)
+    uint32_t write_confirmation_retry_delay_ms_ = 50;
     uint16_t transaction_id_ = 1;
     
     // Watchdog variables
@@ -405,7 +531,10 @@ private:
     std::vector<PendingBlock> pending_blocks_;
     std::map<uint16_t, uint16_t> single_cache_;
 
-    // Start non-blocking connection check
+
+
+
+    
     void start_connection_check() {
         if (connection_check_state_ != ConnectionCheckState::IDLE) {
             return;  // Already in progress

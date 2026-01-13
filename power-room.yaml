@@ -1,0 +1,317 @@
+substitutions:
+  device_name: power_room
+  friendly_name: "Power Room"
+  this_board: nodemcu-32s
+  this_framework_type: esp-idf
+  this_host: power_room.local
+  bank_1_name: "500Ah Battery Bank"
+  bank_1_id: "bank_1"
+  bank_2_name: "250Ah Battery Bank"
+  bank_2_id: "bank_2"
+
+external_components:
+  - source: github://Fabian-Schmidt/esphome-victron_ble
+
+<<: !include include/std32_header.yaml
+<<: !include include/esp32_i2c2526.yaml
+<<: !include include/esp32_i2c0910.yaml
+
+font:
+  - file: "gfonts://Roboto"
+    id: roboto
+    size: 20
+
+display:
+  - platform: ssd1306_i2c
+    model: "SSD1306 128x64"
+    address: 0x3C
+    rotation: 180
+    lambda: |-
+      // Bank 1
+      it.printf(0, 1, id(roboto), "%d %.1fV", 
+                id(${bank_1_id}_status).state ? 1 : 0, 
+                id(${bank_1_id}_volts).state);
+      it.printf(127, 1, id(roboto), TextAlign::TOP_RIGHT, "%.1f%%", id(${bank_1_id}_soc).state);
+
+      // Bank 2
+      it.printf(0, 21, id(roboto), "%d %.1fV", 
+                id(${bank_2_id}_status).state ? 1 : 0, 
+                id(${bank_2_id}_volts).state);
+      it.printf(127, 21, id(roboto), TextAlign::TOP_RIGHT, "%.1f%%", id(${bank_2_id}_soc).state);
+
+      // Bottom status line
+      it.printf(0, 42, id(roboto), "%s %.0f°F %4.0fmbar",
+                id(generator).state ? "GEN" : "   ",
+                id(${device_name}_temperature).state,
+                id(${device_name}_pressure).state);  
+victron_ble:
+  - id: bank_1_shunt
+    mac_address: "C4:2C:59:36:29:3B"
+    bindkey: "658d574257558e4e7b0370d6e34a779c"
+  - id: bank_2_shunt
+    mac_address: "EC:66:36:62:4D:22"
+    bindkey: "567f7e27057ee0025b5a433281c2feb5"
+
+esp32_ble_tracker:
+  scan_parameters:
+    interval: 1300ms
+    window: 1200ms
+    active: false
+  # on_ble_advertise:
+  #   then:
+  #     - lambda: |-
+  #         ESP_LOGI("ble_adv", "  Name: %s", x.get_name().c_str());
+  #         if (x.get_name().rfind("JK-", 0) == 0 || x.get_name().rfind("JK_", 0) == 0) {
+  #           ESP_LOGI("ble_adv", "New JK-BMS found");
+  #           ESP_LOGI("ble_adv", "  Name: %s", x.get_name().c_str());
+  #           ESP_LOGI("ble_adv", "  MAC address: %s", x.address_str().c_str());
+  #           ESP_LOGD("ble_adv", "  Advertised service UUIDs:");
+  #           for (auto uuid : x.get_service_uuids()) {
+  #             ESP_LOGD("ble_adv", "    - %s", uuid.to_string().c_str());
+  #           }
+  #         }
+  # on_ble_manufacturer_data_advertise:
+  #   - manufacturer_id: 02E1
+  #     then:
+  #     - lambda: |-
+  #           ESP_LOGD("ble_adv", " length: %d", x.size());
+  #   - manufacturer_id: 2A29
+  #     then:
+  #     - lambda: |-
+  #         {
+  #           ESP_LOGD("ble_adv", " JK BMS length %d", x.size());
+  #         }
+
+one_wire:
+  platform: gpio
+  pin: 13
+  id: dallas0
+
+binary_sensor:
+  - platform: gpio
+    pin:
+      number: 27
+      inverted: true 
+      mode:
+        input: true
+        pullup: true
+    name: "Inverter: Generator Start Requested"
+    id: inverter_generator_start_requested
+
+  - platform: gpio
+    pin: 
+      number: 22
+      mode: 
+        input: true
+        pullup: true
+      inverted: true
+    name: "${bank_1_name} Status"
+    id: bank_1_status
+
+  - platform: gpio
+    pin:
+      number: 23
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+    name: "${bank_2_name} Status"
+    id: bank_2_status
+
+switch:
+  - platform: template
+    name: "${bank_1_name}"
+    lambda: |-
+      if (id(bank_1_status).state) {
+        return true;
+      } else {
+        return false;
+      }
+    turn_on_action:
+      - switch.turn_on: bank_east_on_relay
+    turn_off_action:
+      - switch.turn_on: bank_east_off_relay
+
+  - platform: template
+    name: "${bank_2_name}"
+    lambda: |-
+      if (id(bank_2_status).state) {
+        return true;
+      } else {
+        return false;
+      }
+    turn_on_action:
+      - switch.turn_on: bank_west_on_relay
+    turn_off_action:
+      - switch.turn_on: bank_west_off_relay
+
+  - platform: gpio
+    name: "Generator"
+    id: "generator"
+    pin: 19
+
+#  - platform: gpio
+#     name: "Backup Relay 2"
+#     id: "backup_relay2"
+#     pin: 18
+#   - platform: gpio
+#     name: "Backup Relay 3"
+#     id: "backup_relay3"
+#     pin: 21
+#   - platform: gpio
+#     name: "Backup Relay 4"
+#     id: "backup_relay4"
+#     pin: 17
+#   - platform: gpio
+#     name: "Backup Relay 5"
+#     id: "backup_relay5"
+#     pin: 16
+
+
+  - platform: gpio
+    name: "Activate Bank East"
+    id: "bank_east_on_relay"
+    pin: 18
+    on_turn_on:
+      - delay: 2s
+      - switch.turn_off: bank_east_on_relay
+
+  - platform: gpio
+    name: "De-activate Bank East"
+    id: "bank_east_off_relay"
+    pin: 21
+    on_turn_on:
+      - delay: 2s
+      - switch.turn_off: bank_east_off_relay
+
+  - platform: gpio
+    name: "Activate Bank West"
+    id: "bank_west_on_relay"
+    pin: 17
+    on_turn_on:
+      - delay: 2s
+      - switch.turn_off: bank_west_on_relay
+
+  - platform: gpio
+    name: "De-activate Bank West"
+    id: "bank_west_off_relay"
+    pin: 16
+    on_turn_on:
+      - delay: 2s
+      - switch.turn_off: bank_west_off_relay
+
+# All your Victron, ADC, Dallas, BME280 sensors below are 100% unchanged
+sensor:
+  - platform: victron_ble
+    victron_ble_id: bank_1_shunt
+    name: "${bank_1_name} Time remaining"
+    id: ${bank_1_id}_time_remaining
+    type: TIME_TO_GO
+  - platform: victron_ble
+    victron_ble_id: bank_1_shunt
+    name: "${bank_1_name} Voltage"
+    type: BATTERY_VOLTAGE
+  - platform: victron_ble
+    victron_ble_id: bank_1_shunt
+    name: "${bank_1_name} Starter Battery"
+    id: ${bank_1_id}_starter_battery
+    type: AUX_VOLTAGE
+  - platform: victron_ble
+    victron_ble_id: bank_1_shunt
+    name: "${bank_1_name} Current"
+    id: ${bank_1_id}_current
+    type: BATTERY_CURRENT
+  - platform: victron_ble
+    victron_ble_id: bank_1_shunt
+    name: "${bank_1_name} Consumed Ah"
+    id: ${bank_1_id}_consumed_ah
+    type: CONSUMED_AH
+  - platform: victron_ble
+    victron_ble_id: bank_1_shunt
+    name: "${bank_1_name} State of charge"
+    id: ${bank_1_id}_soc
+    type: STATE_OF_CHARGE
+
+  - platform: victron_ble
+    victron_ble_id: bank_2_shunt
+    name: "${bank_2_name} Time remaining"
+    id: ${bank_2_id}_time_remaining
+    type: TIME_TO_GO
+  - platform: victron_ble
+    victron_ble_id: bank_2_shunt
+    name: "${bank_2_name} Voltage"
+    id: ${bank_2_id}_battery_voltage
+    type: BATTERY_VOLTAGE
+  - platform: victron_ble
+    victron_ble_id: bank_2_shunt
+    name: "${bank_2_name} Starter Battery"
+    id: ${bank_2_id}_starter_battery
+    type: AUX_VOLTAGE
+  - platform: victron_ble
+    victron_ble_id: bank_2_shunt
+    name: "${bank_2_name} Current"
+    id: ${bank_2_id}_current
+    type: BATTERY_CURRENT
+  - platform: victron_ble
+    victron_ble_id: bank_2_shunt
+    name: "${bank_2_name} Consumed Ah"
+    id: ${bank_2_id}_consumed_ah
+    type: CONSUMED_AH
+  - platform: victron_ble
+    victron_ble_id: bank_2_shunt
+    name: "${bank_2_name} State of charge"
+    id: ${bank_2_id}_soc
+    type: STATE_OF_CHARGE
+
+  - platform: dallas_temp
+    name: "${bank_1_name} Battery Temp"
+    id: "${bank_1_id}_battery_temperature"
+    index: 0
+    one_wire_id: dallas0
+    filters:
+      - lambda: return x * (9.0/5.0) + 32.0;
+    unit_of_measurement: "°F"
+    update_interval: 20s
+  - platform: dallas_temp
+    name: "${bank_2_name} Battery Temp"
+    id: "${bank_2_id}_battery_temperature"
+    index: 1
+    one_wire_id: dallas0
+    filters:
+      - lambda: return x * (9.0/5.0) + 32.0;
+    unit_of_measurement: "°F"
+    update_interval: 20s
+
+  - platform: adc
+    attenuation: 12db
+    name: "${bank_1_name} Measured Voltage"
+    id: "${bank_1_id}_volts"
+    unit_of_measurement: "V"
+    update_interval: 10s
+    pin: 33
+    filters:
+      - lambda: return x * (9.83333);
+
+  - platform: adc
+    attenuation: 12db
+    name: "${bank_2_name} Measured Voltage"
+    id: "${bank_2_id}_volts"
+    unit_of_measurement: "V"
+    update_interval: 10s
+    pin: 32
+    filters:
+      - lambda: return x * (9.83333);
+
+  - platform: bme280_i2c
+    temperature:
+      name: "${friendly_name}"
+      id: "${device_name}_temperature"
+      oversampling: 16x
+      filters:
+        - lambda: return x * (9.0/5.0) + 32.0;
+      unit_of_measurement: "°F"
+    pressure:
+      id: "${device_name}_pressure"
+      name: "${friendly_name} Pressure"
+    address: 0x76
+    update_interval: 15s
