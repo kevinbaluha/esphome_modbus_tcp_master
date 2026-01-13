@@ -14,6 +14,44 @@ A robust external component for ESPHome that provides Modbus TCP client function
 - ⚙️ **Rate Limiting** - Configurable rate limiting to prevent device overload
 - 🔧 **On-Demand Writes** - Automatic writes triggered by sensor value changes
 
+## Changes since fork ✨
+
+This fork introduces a number of improvements and API additions to make Modbus writes and connection management more reliable and easier to use.
+
+Highlights
+- ✅ **Write verification**: writes (`write_register`, `write_registers`) are now verified by reading back affected register(s). Methods return `true` only when verification succeeds (device reports the written value).
+- ✅ **Retry policy for verification**: configurable retries and retry delays so slow devices have more opportunity to confirm writes.
+- ✅ **Configurable confirmation delay**: small initial delay before the first verification read (default 50 ms) to accommodate device update latency.
+- ✅ **Cache update semantics**: caches are updated only when a verification read confirms the write; failed verifications do not invalidate or change caches.
+- ✅ **Connection check improvements**: non-blocking connection checks with faster timeouts and clear restoration/loss logging.
+- ✅ **Watchdog & Safe Mode**: optional watchdog register with automatic safe-mode writes when the device is unresponsive.
+- ✅ **API setters for runtime configuration**: convenience setters to tune write verification and retry behavior from user code.
+
+Default verification parameters
+- Initial confirmation delay: **50 ms**
+- Verification retries: **1** (total attempts = retries + 1)
+- Retry delay: **50 ms**
+
+Runtime configuration examples (call from a lambda in `esphome:` `on_boot`):
+
+```yaml
+esphome:
+  on_boot:
+    then:
+      - lambda: |-
+          // Set the initial confirmation delay (ms)
+          id(modbus_device).set_write_confirmation_delay(200);
+          // Number of additional retries (total attempts = retries + 1)
+          id(modbus_device).set_write_confirmation_retries(2);
+          // Delay between retries (ms)
+          id(modbus_device).set_write_confirmation_retry_delay(100);
+```
+
+Usage notes
+- Increase the confirmation delay for slow devices (200–500 ms) to reduce false negatives.
+- Retries improve robustness at the cost of larger write latency and extra read traffic.
+- If you prefer immediate write behavior (no verification), ask and I can add a non-verifying `write_register_no_verify` / `write_registers_no_verify` variant.
+
 ## Supported Modbus Functions
 
 | Function Code | Description | Usage |
@@ -256,6 +294,53 @@ button:
               }
             }
 ```
+
+### Write confirmation & retry policy 🔁
+
+- Writes are now verified by reading back the affected register(s) after a successful write. The write methods (`write_register`, `write_registers`) return `true` only when the device reports the written value on verification; otherwise they return `false`.
+
+- Defaults:
+  - **Initial confirmation delay**: 50 ms
+  - **Verification retries**: 1 (so up to 2 read attempts total)
+  - **Retry delay**: 50 ms
+
+- Runtime configuration (call from a lambda):
+
+```yaml
+# Example: configure verification policy at boot
+esphome:
+  on_boot:
+    then:
+      - lambda: |-
+          // Set the initial confirmation delay (ms)
+          id(modbus_device).set_write_confirmation_delay(200);
+          // Number of additional retries (total attempts = retries + 1)
+          id(modbus_device).set_write_confirmation_retries(2);
+          // Delay between retries (ms)
+          id(modbus_device).set_write_confirmation_retry_delay(100);
+```
+
+- Example usage of verification-aware writes:
+
+```yaml
+# Write a single register and check verification
+- lambda: |-
+    bool ok = id(modbus_device).write_register(100, 123);
+    if (ok) ESP_LOGI("main", "Write confirmed: register 100 == 123");
+    else ESP_LOGW("main", "Write failed or not verified for register 100");
+
+# Bulk write also returns whether verification succeeded
+- lambda: |-
+    std::vector<int16_t> vals = {10, 20, 30};
+    bool ok = id(modbus_device).write_registers(300, vals);
+    if (ok) ESP_LOGI("main", "Bulk write verified");
+```
+
+- Notes & recommendations:
+  - The confirmation delay helps avoid false negatives caused by device update latency or NVM persistence; increase it (e.g., 200 - 500 ms) for slow targets.
+  - Additional retries improve robustness but increase latency and generate extra read traffic.
+  - Caches are **only** updated when a write is successfully verified; failed verifications do not modify caches (so cached values remain consistent with last successful reads).
+  - If you prefer immediate returns without verification, I can add a non-verifying variant (e.g., `write_register_no_verify`) — tell me if you want that behavior.
 
 ## Configuration Options
 
